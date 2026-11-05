@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HALCON AI 深度學習</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* 版面延續《SCADA 入門圖解》《C# 接 PLC 實戰》的手冊風格 */
+:root {
+  --bg: #f2f4f3; --surface: #ffffff; --ink: #17201c; --muted: #56635d; --line: #cdd6d1;
+  --accent: #0f6b5c; --win-bar: #e3e8e5; --field: #f7f9f8;
+  --di: #2b8a4b; --do: #b9720c; --ai: #2a68ad; --ao: #8648b4; --bad: #c0392b;
+  --f-hand: "LXGW WenKai TC", "Kaiti TC", "STKaiti", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 64px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-family: var(--f-hand); font-size: clamp(30px, 5vw, 44px); }
+h2 { font-family: var(--f-hand); font-size: clamp(24px, 3.6vw, 30px); }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 65ch; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 70px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+.lead { color: var(--muted); font-size: 17px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .92em; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); padding: 1px 6px; border-radius: 4px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .05em; white-space: nowrap; }
+.answer { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 0 12px 12px 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.warn { border: 1.5px dashed var(--bad); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--bad) 6%, var(--surface)); font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.warn > b { color: var(--bad); }
+
+/* 頁籤 */
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav a, .nav span { font-size: 14px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; text-decoration: none; color: var(--ink); background: var(--surface); }
+.nav .on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.nav span.soon { color: var(--muted); border-style: dashed; }
+.toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.toc a { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; min-width: 0; }
+.toc a b { font-family: var(--f-mono); color: var(--accent); font-size: 13px; }
+
+/* 流程方塊 */
+.flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
+.flow .box { flex: 1 1 0; min-width: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.flow .box b { font-size: 15px; }
+.flow .box .tag { font-family: var(--f-mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+.flow .arr { flex: none; display: grid; place-items: center; padding: 0 6px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.3; }
+
+/* 程式碼 */
+.file { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
+pre.code { margin: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; tab-size: 4; }
+pre.code .cm { color: var(--muted); }
+details.codebox > summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 15px; }
+details.codebox[open] > summary { margin-bottom: 12px; }
+details.codebox { min-width: 0; }
+details.codebox > .file { margin: 0 0 4px; }
+.wrap > *, section > * { min-width: 0; max-width: 100%; }
+
+/* 圖 */
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto; }
+svg text { font-family: var(--f-body); fill: var(--ink); font-size: 14px; }
+svg .t-muted { fill: var(--muted); font-size: 12.5px; }
+svg .t-acc { fill: var(--accent); font-weight: 700; font-size: 13px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .box-acc { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+svg .wire { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .wire-acc { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .wave { stroke-width: 2.5; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+svg .dot { fill: var(--ai); }
+svg .dot2 { fill: var(--do); }
+
+/* 測驗 */
+.quiz-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 15px; }
+.quiz-bar b { font-variant-numeric: tabular-nums; }
+.quiz-bar button, .qz .opt { font: inherit; color: var(--ink); cursor: pointer; }
+.quiz-bar button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; }
+.qz-head { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+.qz-list { display: flex; flex-direction: column; gap: 12px; }
+.qz { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qz .qn { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .06em; }
+.qz .qt { font-weight: 700; font-size: 16px; }
+.qz .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qz .opt { text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.qz .opt code { background: none; padding: 0; }
+.qz .opt:hover:not([disabled]) { border-color: var(--accent); }
+.qz .opt:focus-visible, .quiz-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz .opt[disabled] { cursor: default; }
+.qz .opt.right { border-color: var(--di); background: color-mix(in srgb, var(--di) 14%, var(--surface)); }
+.qz .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.qz .ans { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.qz .ans .ok { color: var(--di); font-weight: 700; } .qz .ans .no { color: var(--bad); font-weight: 700; }
+
+@media (max-width: 680px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qz .opts { grid-template-columns: minmax(0, 1fr); }
+  .flow { flex-direction: column; }
+  .flow .arr { padding: 4px 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <nav class="nav" aria-label="四個部分">
+    <a href="index.html">1 硬體串接</a>
+    <a href="software.html">2 軟體開發</a>
+    <a href="engineer.html">3 工程師工作</a>
+    <a class="on" href="deep-learning.html">4 AI 深度學習</a>
+  </nav>
+  <span class="eyebrow">HALCON 自學・第四部分</span>
+  <h1>AI 深度學習：讓模型自己學會什麼是瑕疵</h1>
+  <p class="lead">傳統演算法要人想規則：「比周圍暗 15、面積大於 20 就是瑕疵」。深度學習改成給它看幾百張好的、壞的照片，讓它自己學會分辨。這一頁從選方法、整理資料、訓練、C# 推論、評估，一路講到顯卡。</p>
+  <div class="answer">
+    <b>先講結論</b>
+    <span>能用規則講清楚的（量尺寸、讀碼、定位），用傳統演算法比較準、比較好解釋。<b>規則講不清楚的</b>（紋路複雜的表面、形狀不固定的瑕疵、木紋布紋上的髒污），才用深度學習。產線常見的是兩者混用：S4 定位，AI 判瑕疵，S5 量尺寸。</span>
+  </div>
+</header>
+
+<section id="overview">
+  <span class="eyebrow">全貌</span>
+  <h2>深度學習專案的循環</h2>
+  <div class="flow">
+    <div class="box"><span class="tag">D2</span><b>收集、標註</b><span class="muted">好壞照片、標出類別</span></div>
+    <div class="arr">→</div>
+    <div class="box"><span class="tag">D3</span><b>訓練</b><span class="muted">在有 GPU 的工作站</span></div>
+    <div class="arr">→</div>
+    <div class="box"><span class="tag">D5</span><b>評估</b><span class="muted">沒看過的測試集</span></div>
+    <div class="arr">→</div>
+    <div class="box"><span class="tag">D4・D6</span><b>上線推論</b><span class="muted">C# 呼叫模型</span></div>
+    <div class="arr">↺</div>
+    <div class="box"><span class="tag">S8</span><b>收新的 NG 圖</b><span class="muted">誤判的加回資料集重訓</span></div>
+  </div>
+  <nav class="toc" aria-label="本頁章節">
+    <a href="#d1"><b>D1</b>方法總覽</a>
+    <a href="#d2"><b>D2</b>標註與資料集</a>
+    <a href="#d3"><b>D3</b>訓練</a>
+    <a href="#d4"><b>D4</b>C# 推論</a>
+    <a href="#d5"><b>D5</b>評估與上線</a>
+    <a href="#d6"><b>D6</b>顯卡與環境</a>
+  </nav>
+</section>
+
+<div class="quiz-bar"><span>全頁測驗：已作答 <b id="qzDone">0</b> / <b id="qzTotal">0</b>　答對 <b id="qzRight">0</b> 題</span><button type="button" id="qzReset">全部重來</button></div>
+
+<!-- ───────── D1 ───────── -->
+<section id="d1">
+  <span class="eyebrow">D1</span>
+  <h2>方法總覽：要回答什麼問題，就選哪一種</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>方法</th><th>回答的問題</th><th>標註方式</th><th>產線例子</th></tr></thead>
+    <tbody>
+      <tr><td><b>分類</b></td><td>整張圖是哪一類？</td><td>每張圖一個標籤（放對資料夾就好）</td><td>OK／刮傷／髒污／缺件</td></tr>
+      <tr><td><b>物件偵測</b></td><td>有哪些東西、各在哪（框起來）？</td><td>每個物件畫一個框</td><td>數零件、找出每個瑕疵的位置</td></tr>
+      <tr><td><b>語意分割</b></td><td>每個像素是什麼？</td><td>把瑕疵範圍塗出來（最花時間）</td><td>要知道瑕疵面積、形狀、長度</td></tr>
+      <tr><td><b>異常偵測</b></td><td>跟正常品像不像？</td><td><b>只要 OK 品</b>，不用標註瑕疵</td><td>壞品很少、瑕疵種類猜不到時</td></tr>
+      <tr><td><b>Deep OCR</b></td><td>上面印了什麼字？</td><td>預訓練好，多半直接用</td><td>字型多變、背景亂的印字</td></tr>
+    </tbody>
+  </table></div>
+  <div class="panel">
+    <h3>新手最常選錯的地方</h3>
+    <p>產線剛開始時<b>壞品很少</b>，收不到幾百張刮傷照片。這時先用<b>異常偵測</b>（只用 OK 品訓練），等收集到足夠的壞品，再改用分類或分割，把瑕疵分得更細。</p>
+  </div>
+  <details class="codebox" open><summary>C# 範例：讀 HALCON 附的預訓練模型，看它是哪一種、要多大的圖</summary>
+<div class="file">DeepLearning/D1_方法總覽.cs</div><pre class="code"><span class="cm">// D1 方法總覽：HALCON 附的預訓練模型，讀進來看它是哪一種、要多大的圖</span>
+<span class="cm">// 預訓練模型放在 HALCON 安裝目錄的 dl 資料夾，不同版本檔名可能略有不同，以安裝目錄為準</span>
+using System;
+using HalconDotNet;
+
+static class D1_Overview
+{
+    public static void Run()
+    {
+        var models = new (string file, string use)[]
+        {
+            ("pretrained_dl_classifier_compact.hdl", "分類：整張圖是哪一類（OK／刮傷／髒污）"),
+            ("pretrained_dl_classifier_enhanced.hdl", "分類：比 compact 準，但比較慢"),
+            ("pretrained_dl_segmentation_compact.hdl", "語意分割：每個像素是哪一類，瑕疵的形狀、面積都拿得到"),
+            ("initial_dl_anomaly_medium.hdl", "異常偵測：只用 OK 品訓練，跟 OK 不像的就是異常"),
+        };
+
+        foreach (var (file, use) in models)
+        {
+            try
+            {
+                HOperatorSet.ReadDlModel(file, out HTuple model);
+                HOperatorSet.GetDlModelParam(model, "type", out HTuple type);
+                HOperatorSet.GetDlModelParam(model, "image_width", out HTuple w);
+                HOperatorSet.GetDlModelParam(model, "image_height", out HTuple h);
+                HOperatorSet.GetDlModelParam(model, "image_num_channels", out HTuple ch);
+                Console.WriteLine($"{file}\n  類型 {type.S}，輸入 {w.I}x{h.I}x{ch.I}\n  用途：{use}");
+                HOperatorSet.ClearDlModel(model);
+            }
+            catch (HalconException ex)
+            {
+                Console.WriteLine($"{file}：讀不到（{ex.Message}），確認安裝時有勾深度學習模型");
+            }
+        }
+
+        <span class="cm">// 物件偵測（框出每個瑕疵的位置）是拿分類模型當骨幹再建出來的，Deep OCR 有自己的建立指令：</span>
+        <span class="cm">//   HOperatorSet.CreateDlModelDetection("pretrained_dl_classifier_compact.hdl", 類別數, 參數字典, out model);</span>
+        <span class="cm">//   HOperatorSet.CreateDeepOcr(new HTuple(), new HTuple(), out ocr);</span>
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>能用規則做的也硬上 AI：量尺寸用 AI 不會比卡尺準，還更難解釋給客戶聽。</li>
+      <li>客戶要「瑕疵面積超過 0.5 mm² 才算 NG」，卻選了分類：分類只說有沒有，不給面積，要用分割。</li>
+      <li>各版本 HALCON 附的模型、可用的方法不完全一樣，以安裝目錄和該版文件為準。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D1 測驗</div>
+  <div class="qz-list" data-q="D1"></div>
+</section>
+
+<!-- ───────── D2 ───────── -->
+<section id="d2">
+  <span class="eyebrow">D2</span>
+  <h2>標註與資料集</h2>
+  <p>深度學習的品質，八成取決於資料。模型只會學你給它看的東西：照片拍得不一致、標註標錯，它就學錯。</p>
+  <div class="two">
+    <div class="panel">
+      <h3>資料夾就是標註（分類用）</h3>
+<pre class="code">dataset\
+  OK\       1200 張
+  scratch\   260 張
+  stain\     180 張</pre>
+      <p class="muted">分割、偵測要畫範圍，用 MVTec 免費的 <b>Deep Learning Tool</b> 標註，匯出成 .hdict 資料集。</p>
+    </div>
+    <div class="panel">
+      <h3>切成三份</h3>
+      <ul>
+        <li><b>訓練 70%</b>：拿來學。</li>
+        <li><b>驗證 15%</b>：訓練中途檢查，決定什麼時候停。</li>
+        <li><b>測試 15%</b>：最後驗收才用，<b>訓練過程完全不能碰</b>。</li>
+      </ul>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>資料的四個要求</h3>
+    <ul>
+      <li><b>夠多</b>：每一類至少幾十到幾百張；異常偵測的 OK 品也要上百張。</li>
+      <li><b>平衡</b>：各類數量差太多（例如 OK 1 萬張、刮傷 30 張），模型會偏向多的那類。</li>
+      <li><b>跟產線一樣</b>：同一台相機、同一個光源、同樣的位置拍。實驗室手機拍的不算。</li>
+      <li><b>標註一致</b>：多人標註前先講好標準，有爭議的樣品統一判定。</li>
+    </ul>
+  </div>
+  <details class="codebox" open><summary>C# 範例：盤點各類數量、切分訓練／驗證／測試、讀 DLT 資料集</summary>
+<div class="file">DeepLearning/D2_資料集.cs</div><pre class="code"><span class="cm">// D2 標註與資料集：</span>
+<span class="cm">//   分類最簡單的標註法 = 一類一個資料夾（OK/、scratch/、stain/），資料夾名稱就是類別</span>
+<span class="cm">//   分割、偵測要畫範圍，用 MVTec Deep Learning Tool 標註，匯出成 .hdict 檔</span>
+using System;
+using System.IO;
+using System.Linq;
+using HalconDotNet;
+
+static class D2_Dataset
+{
+    const string Root = @"D:\vision\dataset";  <span class="cm">// 底下每個子資料夾是一類</span>
+
+    public static void Run()
+    {
+        <span class="cm">// ① 盤點：每一類有幾張；最少的那類太少，模型就學不會它</span>
+        var classes = Directory.GetDirectories(Root).Select(Path.GetFileName).OrderBy(c =&gt; c).ToArray();
+        var counts = classes.ToDictionary(c =&gt; c, c =&gt; Directory.GetFiles(Path.Combine(Root, c), "*.png").Length);
+        foreach (var c in classes) Console.WriteLine($"{c,-10} {counts[c],5} 張");
+        int min = counts.Values.Min(), max = counts.Values.Max();
+        if (min &lt; 50) Console.WriteLine("⚠ 有類別不到 50 張，先多收集（或用異常偵測，只需要 OK 品）");
+        if (max &gt; min * 10) Console.WriteLine("⚠ 類別數量差超過 10 倍：模型會偏向多的那類");
+
+        <span class="cm">// ② 切分：訓練 70%、驗證 15%、測試 15%；每一類各自切，比例才一致</span>
+        <span class="cm">//    固定亂數種子，每次切出來都一樣，結果才能比較</span>
+        var rnd = new Random(42);
+        foreach (var c in classes)
+        {
+            var files = Directory.GetFiles(Path.Combine(Root, c), "*.png").OrderBy(_ =&gt; rnd.Next()).ToArray();
+            int nTrain = (int)(files.Length * 0.70), nVal = (int)(files.Length * 0.15);
+            Copy(files.Take(nTrain), "train", c);
+            Copy(files.Skip(nTrain).Take(nVal), "val", c);
+            Copy(files.Skip(nTrain + nVal), "test", c);  <span class="cm">// 測試集：訓練過程完全不能碰，最後驗收才用</span>
+        }
+
+        <span class="cm">// ③ 讀 Deep Learning Tool 匯出的資料集（字典格式），看裡面有什麼</span>
+        HOperatorSet.ReadDict(@"D:\vision\dlt_export\dataset.hdict", new HTuple(), new HTuple(), out HTuple ds);
+        HOperatorSet.GetDictTuple(ds, "class_names", out HTuple names);
+        HOperatorSet.GetDictTuple(ds, "samples", out HTuple samples);
+        Console.WriteLine($"DLT 資料集：{samples.Length} 張，類別 {string.Join(", ", names.SArr)}");
+    }
+
+    static void Copy(System.Collections.Generic.IEnumerable&lt;string&gt; files, string split, string cls)
+    {
+        string dir = Path.Combine(Root + "_split", split, cls);
+        Directory.CreateDirectory(dir);
+        foreach (var f in files) File.Copy(f, Path.Combine(dir, Path.GetFileName(f)), true);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>同一顆工件拍了 10 張，一半放訓練、一半放測試：測試分數會假性偏高。同一顆的照片要放在同一份。</li>
+      <li>NG 圖只存了畫框的版本：不能拿來訓練。S8 說的「存原圖」就是為了這裡。</li>
+      <li>標錯的照片混在裡面：模型學到錯的答案。訓練前、評估後都要回頭檢查分錯的照片。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D2 測驗</div>
+  <div class="qz-list" data-q="D2"></div>
+</section>
+
+<!-- ───────── D3 ───────── -->
+<section id="d3">
+  <span class="eyebrow">D3</span>
+  <h2>訓練</h2>
+  <p>訓練就是反覆做同一件事：拿一批照片給模型猜，算它猜錯多少（<b>loss</b>），往猜得更準的方向調一點。全部照片看過一輪叫一個 <b>epoch</b>，通常要幾十個 epoch。</p>
+  <div class="fig">
+    <svg viewBox="0 0 700 270" role="img" aria-label="loss 曲線：訓練 loss 一路往下；驗證 loss 先降後升，開始上升的地方是過擬合，應該在最低點停止">
+      <path class="grid" fill="none" d="M70 20 V220 H660"/>
+      <text x="20" y="40" class="t-muted">loss</text>
+      <text x="660" y="244" text-anchor="end" class="t-muted">epoch →</text>
+      <path class="wave" stroke="var(--ai)" d="M80 40 C 160 130, 260 175, 400 192 S 600 205, 650 207"/>
+      <path class="wave" stroke="var(--do)" d="M80 50 C 160 135, 250 165, 330 168 S 520 150, 650 120"/>
+      <path class="grid" stroke-dasharray="4 4" d="M330 30 V220"/>
+      <circle cx="330" cy="168" r="6" fill="var(--di)"/>
+      <text x="338" y="44" font-weight="700" style="fill:var(--di)">在這裡停（驗證 loss 最低）</text>
+      <text x="470" y="105" style="fill:var(--bad)" font-size="13">驗證 loss 回升 = 過擬合（背答案）</text>
+      <path class="wave" stroke="var(--ai)" d="M80 258 H110"/><text x="118" y="263" font-size="13">訓練 loss</text>
+      <path class="wave" stroke="var(--do)" d="M220 258 H250"/><text x="258" y="263" font-size="13">驗證 loss</text>
+    </svg>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>參數</th><th>意思</th><th>怎麼調</th></tr></thead>
+    <tbody>
+      <tr><td>batch_size</td><td>一次餵幾張</td><td>顯示記憶體不夠（報錯）就調小</td></tr>
+      <tr><td>learning_rate</td><td>每次調整的幅度</td><td>loss 亂跳 → 調小；降得很慢 → 調大一點</td></tr>
+      <tr><td>epoch 數</td><td>全部看幾輪</td><td>看驗證 loss，不再下降就停</td></tr>
+      <tr><td>資料擴增</td><td>把圖隨機旋轉、翻轉、調亮暗</td><td>照片不多時很有用，等於多了資料</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>遷移學習</b>：不從零開始，拿 HALCON 附的預訓練模型（已經看過大量影像）當起點，只教它分辨你的類別。這樣幾百張照片就能訓練出可用的模型。</p>
+  <details class="codebox" open><summary>C# 範例：精簡版訓練迴圈（看懂訓練在做什麼）</summary>
+<div class="file">DeepLearning/D3_訓練.cs</div><pre class="code"><span class="cm">// D3 訓練：看懂訓練在做什麼 —— 一批一批把「影像＋正確答案」餵給模型，讓 loss（錯誤程度）越來越低</span>
+<span class="cm">// 這是精簡版，沒有資料擴增、沒有提早停止；正式專案多半在 MVTec Deep Learning Tool 或 HDevelop 範例裡訓練，</span>
+<span class="cm">// 訓練好的 .hdl 再交給 C#（D4）推論</span>
+using System;
+using System.IO;
+using System.Linq;
+using HalconDotNet;
+
+static class D3_Training
+{
+    const string Train = @"D:\vision\dataset_split\train";  <span class="cm">// D2 切好的資料夾</span>
+
+    public static void Run()
+    {
+        <span class="cm">// ① 拿預訓練模型當起點（遷移學習）：它已經看過大量影像，我們只要教它分辨自己的類別</span>
+        HOperatorSet.ReadDlModel("pretrained_dl_classifier_compact.hdl", out HTuple model);
+        string[] classes = Directory.GetDirectories(Train).Select(Path.GetFileName).OrderBy(c =&gt; c).ToArray();
+        HOperatorSet.SetDlModelParam(model, "class_names", new HTuple(classes));
+        HOperatorSet.SetDlModelParam(model, "image_width", 224);
+        HOperatorSet.SetDlModelParam(model, "image_height", 224);
+
+        <span class="cm">// ② 訓練參數</span>
+        const int batchSize = 16;
+        HOperatorSet.SetDlModelParam(model, "batch_size", batchSize);   <span class="cm">// 一次餵幾張：顯示記憶體不夠就調小</span>
+        HOperatorSet.SetDlModelParam(model, "learning_rate", 0.001);    <span class="cm">// 每次修正多少：太大不收斂，太小學很慢</span>
+        HOperatorSet.SetDlModelParam(model, "momentum", 0.9);
+        DlHelper.UseBestDevice(model);                                  <span class="cm">// 訓練幾乎一定要 GPU</span>
+
+        <span class="cm">// ③ 把每張圖做成樣本：影像（前處理過）＋ 正確答案（類別編號）</span>
+        var samples = new System.Collections.Generic.List&lt;HTuple&gt;();
+        for (int id = 0; id &lt; classes.Length; id++)
+            foreach (var f in Directory.GetFiles(Path.Combine(Train, classes[id]), "*.png"))
+            {
+                HOperatorSet.ReadImage(out HObject img, f);
+                HTuple s = DlHelper.MakeSample(img, model);
+                HOperatorSet.SetDictTuple(s, "image_label_id", id);
+                samples.Add(s);
+                img.Dispose();
+            }
+        Console.WriteLine($"{samples.Count} 張訓練圖，{classes.Length} 類");
+
+        <span class="cm">// ④ 訓練迴圈：每個 epoch 把全部圖片看過一次（順序打亂），一次餵一批</span>
+        var rnd = new Random(42);
+        for (int epoch = 1; epoch &lt;= 30; epoch++)
+        {
+            var order = samples.OrderBy(_ =&gt; rnd.Next()).ToList();
+            double lossSum = 0; int batches = 0;
+            for (int i = 0; i + batchSize &lt;= order.Count; i += batchSize)
+            {
+                var batch = new HTuple();
+                foreach (var s in order.Skip(i).Take(batchSize)) batch = batch.TupleConcat(s);
+                HOperatorSet.TrainDlModelBatch(model, batch, out HTuple result);
+                HOperatorSet.GetDictTuple(result, "total_loss", out HTuple loss);
+                lossSum += loss.D; batches++;
+            }
+            Console.WriteLine($"epoch {epoch,2}  平均 loss {lossSum / batches:F4}");  <span class="cm">// 應該一路往下降</span>
+        }
+
+        <span class="cm">// ⑤ 存檔，交給產線推論</span>
+        HOperatorSet.WriteDlModel(model, "my_classifier.hdl");
+        HOperatorSet.ClearDlModel(model);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>正式專案不用從頭手寫訓練：HDevelop 的深度學習範例、Deep Learning Tool 已經包好資料擴增、驗證、提早停止。手寫版是為了讓你看懂流程。</li>
+      <li>訓練 loss 很低、測試很差：過擬合。加資料、加資料擴增、提早停。</li>
+      <li>在產線電腦上訓練：佔滿 GPU，產線推論會變慢。訓練放在辦公室的工作站。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D3 測驗</div>
+  <div class="qz-list" data-q="D3"></div>
+</section>
+
+<!-- ───────── D4 ───────── -->
+<section id="d4">
+  <span class="eyebrow">D4</span>
+  <h2>C# 推論</h2>
+  <p>模型訓練好，存成 .hdl 檔。產線的 C# 程式只做推論：讀模型 → 選裝置（GPU／CPU）→ 影像前處理 → <code>ApplyDlModel</code> → 從結果字典拿答案。</p>
+  <div class="flow">
+    <div class="box"><span class="tag">取像</span><b>原始影像</b><span class="muted">例如 2448×2048 黑白</span></div>
+    <div class="arr">前處理</div>
+    <div class="box"><span class="tag">MakeSample</span><b>模型要的格式</b><span class="muted">縮成 224×224、3 通道、-127～128</span></div>
+    <div class="arr">推論</div>
+    <div class="box"><span class="tag">ApplyDlModel</span><b>結果字典</b><span class="muted">類別、信心度（由高到低）</span></div>
+  </div>
+  <div class="panel">
+    <h3>最重要的一條規則</h3>
+    <p><b>推論的前處理，必須和訓練時一模一樣。</b>縮放方式、通道數、數值範圍只要有一點不同，模型看到的就是「沒見過的圖」，結果會亂掉，而且不會報錯。範例把前處理寫成一個共用函式 <code>DlHelper.MakeSample</code>，訓練和推論都呼叫它。</p>
+  </div>
+  <details class="codebox" open><summary>C# 範例：共用前處理、選 GPU、推論、讀結果</summary>
+<div class="file">DeepLearning/D4_推論.cs</div><pre class="code"><span class="cm">// D4 C# 推論：讀訓練好的模型 → 選 GPU → 影像前處理 → ApplyDlModel → 讀結果</span>
+using System;
+using HalconDotNet;
+
+static class DlHelper
+{
+    <span class="cm">// 前處理：影像要變成「模型要的尺寸、通道數、數值範圍」，訓練和推論必須用一模一樣的做法</span>
+    public static HTuple MakeSample(HObject image, HTuple model)
+    {
+        HOperatorSet.GetDlModelParam(model, "image_width", out HTuple w);
+        HOperatorSet.GetDlModelParam(model, "image_height", out HTuple h);
+        HOperatorSet.GetDlModelParam(model, "image_num_channels", out HTuple ch);
+
+        HOperatorSet.CountChannels(image, out HTuple have);
+        HObject src;
+        if (ch.I == 3 &amp;&amp; have.I == 1)
+            HOperatorSet.Compose3(image, image, image, out src);  <span class="cm">// 黑白相機 → 複製成 3 通道</span>
+        else
+            HOperatorSet.CopyObj(image, out src, 1, 1);
+
+        HOperatorSet.ZoomImageSize(src, out HObject zoomed, w, h, "constant");  <span class="cm">// 縮放到模型尺寸</span>
+        HOperatorSet.ConvertImageType(zoomed, out HObject real, "real");         <span class="cm">// 整數 → 小數</span>
+        HOperatorSet.ScaleImage(real, out HObject scaled, 1.0, -127.0);          <span class="cm">// 0～255 → -127～128（HALCON 預訓練模型的範圍）</span>
+
+        HOperatorSet.CreateDict(out HTuple sample);
+        HOperatorSet.SetDictObject(scaled, sample, "image");
+        foreach (var o in new[] { src, zoomed, real, scaled }) o.Dispose();
+        return sample;
+    }
+
+    <span class="cm">// 有 GPU 用 GPU，沒有就用 CPU</span>
+    public static void UseBestDevice(HTuple model)
+    {
+        HOperatorSet.QueryAvailableDlDevices("runtime", "gpu", out HTuple gpus);
+        if (gpus.Length == 0)
+            HOperatorSet.QueryAvailableDlDevices("runtime", "cpu", out gpus);
+        HTuple dev = gpus.TupleSelect(0);
+        HOperatorSet.SetDlModelParam(model, "device", dev);
+        HOperatorSet.GetDlDeviceParam(dev, "name", out HTuple name);
+        Console.WriteLine($"推論裝置：{name.S}");
+    }
+}
+
+static class D4_Inference
+{
+    public static void Run()
+    {
+        <span class="cm">// ① 讀模型、設定：推論一次一張</span>
+        HOperatorSet.ReadDlModel("my_classifier.hdl", out HTuple model);
+        HOperatorSet.SetDlModelParam(model, "batch_size", 1);
+        DlHelper.UseBestDevice(model);
+
+        <span class="cm">// ② 拍到的影像 → 前處理 → 推論</span>
+        HOperatorSet.ReadImage(out HObject image, "images/part_test.png");
+        HTuple sample = DlHelper.MakeSample(image, model);
+        HOperatorSet.ApplyDlModel(model, sample, new HTuple(), out HTuple results);
+
+        <span class="cm">// ③ 結果是一個字典：類別依信心度由高到低排好</span>
+        HOperatorSet.GetDictTuple(results, "classification_class_names", out HTuple names);
+        HOperatorSet.GetDictTuple(results, "classification_confidences", out HTuple conf);
+        Console.WriteLine($"判定：{names[0].S}（信心度 {conf[0].D:P1}）");
+        for (int i = 1; i &lt; names.Length; i++)
+            Console.WriteLine($"  其次 {names[i].S} {conf[i].D:P1}");
+
+        <span class="cm">// 異常偵測模型的結果改讀：</span>
+        <span class="cm">//   GetDictTuple(results, "anomaly_score", ...)      整張圖的異常分數</span>
+        <span class="cm">//   GetDictObject(out img, results, "anomaly_image")  每個像素的異常程度，可以畫出瑕疵位置</span>
+
+        image.Dispose();
+        HOperatorSet.ClearDlModel(model);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>每拍一張就讀一次模型：讀模型要好幾秒。程式啟動時讀一次，一直用。</li>
+      <li>第一次推論特別慢（要配置顯示記憶體）：開線前先拿一張圖「暖機」。</li>
+      <li>黑白相機配上要 3 通道的模型：要先複製成 3 通道（Compose3），否則報錯。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D4 測驗</div>
+  <div class="qz-list" data-q="D4"></div>
+</section>
+
+<!-- ───────── D5 ───────── -->
+<section id="d5">
+  <span class="eyebrow">D5</span>
+  <h2>評估與上線</h2>
+  <p>用<b>測試集</b>（訓練完全沒看過）跑一遍，做成混淆矩陣，就是 E2 的過殺、漏殺表的多類版本。只看「準確率」很容易被騙。</p>
+  <div class="two">
+    <div class="panel">
+      <h3>準確率的陷阱</h3>
+      <p>1000 張裡 990 張是 OK。模型就算全部猜 OK，準確率也有 99%，但 10 張壞品全部漏殺。所以要看<b>每一類壞品被判成 OK 的有幾張</b>。</p>
+    </div>
+    <div class="panel">
+      <h3>信心度門檻</h3>
+      <p>模型最有把握的答案信心度低於 80%，就不自動判，送<b>人工複判</b>。複判的結果加回資料集，下一版模型就會進步（全貌圖的循環）。</p>
+    </div>
+  </div>
+  <div class="panel">
+    <h3>上線加速：AI² 外掛</h3>
+    <p>HALCON 可以把模型轉成 <b>TensorRT</b>（NVIDIA 顯卡）或 <b>OpenVINO</b>（Intel CPU／內顯）的最佳化版本，通常快好幾倍。精度選 float16 時結果幾乎不變；但轉完<b>一定要重跑一次評估</b>確認。外掛要另外安裝。</p>
+  </div>
+  <details class="codebox" open><summary>C# 範例：混淆矩陣、人工複判數、轉 TensorRT</summary>
+<div class="file">DeepLearning/D5_評估上線.cs</div><pre class="code"><span class="cm">// D5 評估與上線：用「訓練時沒看過的測試集」算混淆矩陣；信心度不夠的送人工複判；用 TensorRT 加速</span>
+using System;
+using System.IO;
+using System.Linq;
+using HalconDotNet;
+
+static class D5_Evaluate
+{
+    const string Test = @"D:\vision\dataset_split\test";
+    const double ReviewBelow = 0.80;  <span class="cm">// 信心度低於 80% 不自動判，送人工</span>
+
+    public static void Run()
+    {
+        HOperatorSet.ReadDlModel("my_classifier.hdl", out HTuple model);
+        HOperatorSet.SetDlModelParam(model, "batch_size", 1);
+        DlHelper.UseBestDevice(model);
+        HOperatorSet.GetDlModelParam(model, "class_names", out HTuple names);
+        string[] classes = names.SArr;
+
+        <span class="cm">// ① 混淆矩陣：列 = 正確答案，欄 = 模型判的</span>
+        var matrix = new int[classes.Length, classes.Length];
+        int review = 0;
+        for (int truth = 0; truth &lt; classes.Length; truth++)
+            foreach (var f in Directory.GetFiles(Path.Combine(Test, classes[truth]), "*.png"))
+            {
+                HOperatorSet.ReadImage(out HObject img, f);
+                HTuple sample = DlHelper.MakeSample(img, model);
+                HOperatorSet.ApplyDlModel(model, sample, new HTuple(), out HTuple res);
+                HOperatorSet.GetDictTuple(res, "classification_class_names", out HTuple top);
+                HOperatorSet.GetDictTuple(res, "classification_confidences", out HTuple conf);
+                if (conf[0].D &lt; ReviewBelow) review++;
+                matrix[truth, Array.IndexOf(classes, top[0].S)]++;
+                img.Dispose();
+            }
+
+        Console.WriteLine("正確＼判定  " + string.Join("", classes.Select(c =&gt; $"{c,10}")));
+        for (int t = 0; t &lt; classes.Length; t++)
+            Console.WriteLine($"{classes[t],-10} " + string.Join("", Enumerable.Range(0, classes.Length).Select(p =&gt; $"{matrix[t, p],10}")));
+        int total = matrix.Cast&lt;int&gt;().Sum();
+        int correct = Enumerable.Range(0, classes.Length).Sum(i =&gt; matrix[i, i]);
+        Console.WriteLine($"準確率 {correct * 100.0 / total:F1}%，信心度不足要人工複判 {review} 張");
+        <span class="cm">// 只看準確率會被騙：99% 是 OK 品時，全部猜 OK 也有 99%。要看每一類「壞的被判成 OK」有幾張（漏殺）</span>
+
+        <span class="cm">// ② 上線加速：用 AI² 外掛轉成 TensorRT（NVIDIA）或 OpenVINO（Intel），精度 float16 通常幾乎不掉</span>
+        HOperatorSet.QueryAvailableDlDevices("ai_accelerator_interface", "tensorrt", out HTuple trt);
+        if (trt.Length &gt; 0)
+        {
+            HOperatorSet.OptimizeDlModelForInference(model, trt.TupleSelect(0), "float16",
+                new HTuple(), new HTuple(), out HTuple fast, out HTuple report);
+            HOperatorSet.WriteDlModel(fast, "my_classifier_trt.hdl");
+            Console.WriteLine("已輸出 TensorRT 加速版；換模型後要重新跑一次這個評估，確認結果沒變");
+        }
+        else
+            Console.WriteLine("沒有 TensorRT 外掛（需另外安裝 AI² 介面）");
+
+        HOperatorSet.ClearDlModel(model);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>拿訓練用的照片評估：分數會很漂亮但沒有意義。</li>
+      <li>上線後從來不回頭看：換了原料批次、光源老化，模型會慢慢變不準。要定期抽查、持續收集誤判的圖。</li>
+      <li>新模型直接覆蓋舊模型：要保留舊版，新版有問題可以馬上換回來（和 E3 配方一樣）。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D5 測驗</div>
+  <div class="qz-list" data-q="D5"></div>
+</section>
+
+<!-- ───────── D6 ───────── -->
+<section id="d6">
+  <span class="eyebrow">D6</span>
+  <h2>顯卡與環境</h2>
+  <p>深度學習是最吃顯卡的部分。HALCON 的 GPU 加速走 <b>NVIDIA CUDA</b>，所以要 NVIDIA 顯卡；沒有的話也能用 CPU 跑推論，只是比較慢。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>用途</th><th>建議</th><th>說明</th></tr></thead>
+    <tbody>
+      <tr><td>訓練（辦公室工作站）</td><td>NVIDIA RTX，12～24 GB 顯示記憶體</td><td>記憶體越大，能用的 batch 和影像尺寸越大</td></tr>
+      <tr><td>產線推論</td><td>NVIDIA RTX，8 GB 以上</td><td>搭配 TensorRT 加速；工業電腦要注意散熱和電源</td></tr>
+      <tr><td>沒有 NVIDIA 的產線電腦</td><td>CPU 推論，或 OpenVINO</td><td>先實測速度夠不夠節拍再決定</td></tr>
+    </tbody>
+  </table></div>
+  <div class="panel">
+    <h3>版本要對得上</h3>
+    <p>NVIDIA 驅動 ↔ HALCON 版本 ↔ AI² 外掛版本，三者要互相支援。每一版 HALCON 的 <b>Release Notes</b> 會寫需要的驅動版本和顯卡等級。不確定時，以 Release Notes 為準，不要自己升級驅動。</p>
+  </div>
+  <details class="codebox" open><summary>C# 範例：查驅動與顯示記憶體、實測每個裝置推論速度</summary>
+<div class="file">DeepLearning/D6_顯卡環境.cs</div><pre class="code"><span class="cm">// D6 顯卡與環境：查 NVIDIA 驅動與顯示記憶體、列出 HALCON 看得到的裝置、實測每張推論要幾毫秒</span>
+using System;
+using System.Diagnostics;
+using HalconDotNet;
+
+static class D6_GpuCheck
+{
+    public static void Run()
+    {
+        <span class="cm">// ① NVIDIA 驅動版本、顯示記憶體：用顯卡驅動附的 nvidia-smi 查</span>
+        try
+        {
+            var psi = new ProcessStartInfo("nvidia-smi", "--query-gpu=name,driver_version,memory.total --format=csv,noheader")
+                { RedirectStandardOutput = true, UseShellExecute = false };
+            using var p = Process.Start(psi);
+            Console.WriteLine("NVIDIA：" + p.StandardOutput.ReadToEnd().Trim());
+        }
+        catch
+        {
+            Console.WriteLine("沒有 nvidia-smi：沒有 NVIDIA 顯卡，或驅動沒裝");
+        }
+
+        <span class="cm">// ② HALCON 看得到哪些裝置（和 H8 一樣），每一台都實測速度</span>
+        HOperatorSet.ReadDlModel("my_classifier.hdl", out HTuple model);
+        HOperatorSet.SetDlModelParam(model, "batch_size", 1);
+        HOperatorSet.ReadImage(out HObject image, "images/part_test.png");
+
+        HOperatorSet.QueryAvailableDlDevices(new HTuple(), new HTuple(), out HTuple devices);
+        for (int i = 0; i &lt; devices.Length; i++)
+        {
+            HTuple dev = devices.TupleSelect(i);
+            HOperatorSet.GetDlDeviceParam(dev, "name", out HTuple name);
+            HOperatorSet.GetDlDeviceParam(dev, "type", out HTuple type);
+            HOperatorSet.SetDlModelParam(model, "device", dev);
+
+            HTuple sample = DlHelper.MakeSample(image, model);
+            HOperatorSet.ApplyDlModel(model, sample, new HTuple(), out HTuple warm);  <span class="cm">// 第一次比較慢（載入、配置記憶體），不算</span>
+
+            var sw = Stopwatch.StartNew();
+            for (int n = 0; n &lt; 100; n++)
+                HOperatorSet.ApplyDlModel(model, sample, new HTuple(), out HTuple r);
+            Console.WriteLine($"{type.S,-4} {name.S}：每張 {sw.Elapsed.TotalMilliseconds / 100:F1} ms");
+        }
+        <span class="cm">// 判斷標準：推論時間 + 取像 + 其他檢測，要小於節拍（E4）。不夠快 → 換顯卡、TensorRT（D5）、縮小輸入影像</span>
+
+        image.Dispose();
+        HOperatorSet.ClearDlModel(model);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>Windows 自動把顯卡驅動更新到最新版：HALCON 突然抓不到 GPU。產線電腦要鎖住驅動版本。</li>
+      <li>只測一張的速度：要連續跑上百張、去掉第一張暖機，才是真的速度。</li>
+      <li>同一張顯卡同時訓練和推論：互相搶顯示記憶體，兩邊都會出錯或變慢。</li>
+    </ul>
+  </div>
+  <div class="qz-head">D6 測驗</div>
+  <div class="qz-list" data-q="D6"></div>
+</section>
+
+<footer class="muted" style="font-size:14px">上一部分：<a href="engineer.html">HALCON 工程師的工作</a>　回到開頭：<a href="index.html">硬體串接</a></footer>
+</div>
+
+<script>
+// 每節 3 題：q 題目、o 選項、a 正確答案（0 起算）、e 解說
+var QUIZ = {
+  D1: [
+    { q: '產線剛開始，壞品照片很少、也不知道會出現哪些瑕疵，最適合先用哪一種？', o: ['分類', '異常偵測', '語意分割', '物件偵測'], a: 1,
+      e: '異常偵測只用 OK 品訓練，跟 OK 不像的就判異常，不需要先收集各種壞品。' },
+    { q: '客戶要知道「瑕疵面積有多大」，要選哪一種？', o: ['分類', '語意分割', 'Deep OCR', '異常偵測只看分數'], a: 1,
+      e: '語意分割判斷每個像素，瑕疵的範圍、面積、長度都算得出來。分類只說整張圖是哪一類。' },
+    { q: '量零件的寬度 12.35 mm，比較適合用？', o: ['深度學習分類', '傳統卡尺量測（S5）', 'Deep OCR', '異常偵測'], a: 1,
+      e: '規則講得清楚的工作，用傳統演算法更準、更好解釋。AI 用在規則講不清楚的地方。' }
+  ],
+  D2: [
+    { q: '分類模型最簡單的標註方式是？', o: ['每張圖畫框', '照類別把圖片放進不同資料夾', '每個像素塗色', '不用標註'], a: 1,
+      e: '資料夾名稱就是類別，例如 OK／scratch／stain。' },
+    { q: '「測試集」應該怎麼用？', o: ['和訓練集一起拿來訓練', '訓練過程完全不碰，最後驗收才用', '用來調 learning rate', '不需要測試集'], a: 1,
+      e: '測試集的照片模型從沒看過，分數才代表它在產線上的真實表現。' },
+    { q: 'OK 品 1 萬張、刮傷 30 張，直接拿去訓練分類會怎樣？', o: ['完全沒問題', '模型會偏向猜 OK，刮傷容易漏掉', '訓練比較快所以比較好', '會自動平衡'], a: 1,
+      e: '類別不平衡時，要多收集少的那類、做資料擴增，或改用異常偵測。' }
+  ],
+  D3: [
+    { q: '一個 epoch 指的是？', o: ['一張照片', '全部訓練照片看過一輪', '一次調整', '一個模型檔'], a: 1,
+      e: '每個 epoch 把所有訓練照片打亂順序，一批一批看過一次。' },
+    { q: '訓練 loss 一直降，驗證 loss 卻開始上升，代表？', o: ['訓練得很好，繼續', '過擬合：模型在背訓練照片，該停了', '顯卡壞了', '資料太多'], a: 1,
+      e: '在驗證 loss 最低點停止，或加資料、加資料擴增。' },
+    { q: '訓練時出現「顯示記憶體不足」，最直接的做法是？', o: ['調大 batch_size', '調小 batch_size', '調大 learning_rate', '刪掉測試集'], a: 1,
+      e: 'batch 越大，一次要放進顯示記憶體的照片越多。調小就能跑，或換更大記憶體的顯卡。' }
+  ],
+  D4: [
+    { q: '推論時最重要的規則是？', o: ['前處理要和訓練時一模一樣', '影像越大越好', '每次都重新讀模型', '一定要用彩色相機'], a: 0,
+      e: '縮放、通道、數值範圍只要不同，模型就像在看沒見過的圖，結果會亂掉而且不報錯。' },
+    { q: '模型檔應該什麼時候讀？', o: ['每拍一張就讀一次', '程式啟動時讀一次，之後一直用', '每小時讀一次', '不用讀'], a: 1,
+      e: '讀模型要好幾秒，放在每一張的流程裡，節拍一定不夠。' },
+    { q: '開線後第一張推論特別慢，怎麼辦？', o: ['換顯卡', '開線前先拿一張圖推論一次「暖機」', '把模型刪掉重訓', '忽略它，第一個工件會逾時沒關係'], a: 1,
+      e: '第一次推論要配置記憶體、初始化，先暖機，第一個工件就不會超時。' }
+  ],
+  D5: [
+    { q: '1000 張測試圖裡 990 張是 OK，模型準確率 99%，這代表？', o: ['模型一定很好', '不一定：要看那 10 張壞品是不是全被判成 OK', '可以直接上線', '準確率越高越不用看細節'], a: 1,
+      e: '全部猜 OK 也有 99%。要看混淆矩陣裡每一類壞品的漏殺數。' },
+    { q: '模型最高的信心度只有 55%，產線上應該？', o: ['照樣自動判定', '送人工複判，並把這張圖收起來之後重訓', '直接判 NG 丟掉', '重開機'], a: 1,
+      e: '低信心度代表模型沒把握。人工判完的結果是最有價值的新訓練資料。' },
+    { q: '模型轉成 TensorRT 加速版之後，一定要做什麼？', o: ['什麼都不用', '用同一份測試集重跑評估，確認結果沒變', '刪掉原本的模型', '重新標註'], a: 1,
+      e: '加速版的數值精度可能不同，要確認判定結果一致，原模型也要保留。' }
+  ],
+  D6: [
+    { q: 'HALCON 深度學習的 GPU 加速需要哪一種顯卡？', o: ['任何顯卡都行', 'NVIDIA（CUDA）', '只要內顯', 'AMD'], a: 1,
+      e: '沒有 NVIDIA 也能用 CPU 推論，或用 OpenVINO 在 Intel 平台加速。' },
+    { q: 'NVIDIA 驅動應該用哪一版？', o: ['永遠最新版', '依該版 HALCON 的 Release Notes 要求，並在產線上鎖住', '最舊的版本', '隨便'], a: 1,
+      e: '驅動、HALCON、AI² 外掛要互相支援。產線電腦不要讓 Windows 自動更新驅動。' },
+    { q: '測推論速度的正確做法是？', o: ['只測第一張', '先暖機一次，再連續跑上百張取平均', '只看顯卡規格表', '用手機計時'], a: 1,
+      e: '第一張包含初始化，不準。連續跑多張才看得出實際速度和穩定度。' }
+  ]
+};
+(function () {
+  var done = document.getElementById('qzDone'), right = document.getElementById('qzRight');
+  var letters = ['A', 'B', 'C', 'D'];
+  var lists = document.querySelectorAll('.qz-list[data-q]');
+  var state = {};
+
+  function score() {
+    var d = 0, r = 0;
+    Object.keys(state).forEach(function (key) {
+      state[key].forEach(function (v, i) { if (v != null) { d++; if (v === QUIZ[key][i].a) r++; } });
+    });
+    done.textContent = d; right.textContent = r;
+  }
+
+  function answer(key, i, k, card) {
+    if (state[key][i] != null) return;
+    state[key][i] = k;
+    var Q = QUIZ[key][i];
+    card.querySelectorAll('.opt').forEach(function (b, j) {
+      b.disabled = true;
+      if (j === Q.a) b.classList.add('right');
+      else if (j === k) b.classList.add('wrong');
+    });
+    var ok = k === Q.a;
+    var box = document.createElement('div');
+    box.className = 'ans';
+    box.innerHTML = '<span class="' + (ok ? 'ok">✓ 答對了' : 'no">✗ 答錯了，正確答案是 ' + letters[Q.a]) + '</span><span>' + Q.e + '</span>';
+    card.appendChild(box);
+    score();
+  }
+
+  function render() {
+    var total = 0;
+    lists.forEach(function (list) {
+      var key = list.getAttribute('data-q');
+      var qs = QUIZ[key] || [];
+      state[key] = qs.map(function () { return null; });
+      list.innerHTML = '';
+      qs.forEach(function (Q, i) {
+        total++;
+        var card = document.createElement('div');
+        card.className = 'qz';
+        card.innerHTML = '<span class="qn">' + key + '－' + (i + 1) + '</span><span class="qt">' + Q.q + '</span><div class="opts"></div>';
+        var opts = card.querySelector('.opts');
+        Q.o.forEach(function (t, k) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'opt';
+          b.innerHTML = '<b>' + letters[k] + '.</b> ' + t;
+          b.addEventListener('click', function () { answer(key, i, k, card); });
+          opts.appendChild(b);
+        });
+        list.appendChild(card);
+      });
+    });
+    document.getElementById('qzTotal').textContent = total;
+    score();
+  }
+
+  document.getElementById('qzReset').addEventListener('click', render);
+  render();
+})();
+</script>
+</body>
+</html>

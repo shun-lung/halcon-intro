@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HALCON 工程師工作</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* 版面延續《SCADA 入門圖解》《C# 接 PLC 實戰》的手冊風格 */
+:root {
+  --bg: #f2f4f3; --surface: #ffffff; --ink: #17201c; --muted: #56635d; --line: #cdd6d1;
+  --accent: #0f6b5c; --win-bar: #e3e8e5; --field: #f7f9f8;
+  --di: #2b8a4b; --do: #b9720c; --ai: #2a68ad; --ao: #8648b4; --bad: #c0392b;
+  --f-hand: "LXGW WenKai TC", "Kaiti TC", "STKaiti", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 64px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-family: var(--f-hand); font-size: clamp(30px, 5vw, 44px); }
+h2 { font-family: var(--f-hand); font-size: clamp(24px, 3.6vw, 30px); }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 65ch; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 70px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+.lead { color: var(--muted); font-size: 17px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .92em; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); padding: 1px 6px; border-radius: 4px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .05em; white-space: nowrap; }
+.answer { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 0 12px 12px 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.warn { border: 1.5px dashed var(--bad); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--bad) 6%, var(--surface)); font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.warn > b { color: var(--bad); }
+
+/* 頁籤 */
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav a, .nav span { font-size: 14px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; text-decoration: none; color: var(--ink); background: var(--surface); }
+.nav .on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.nav span.soon { color: var(--muted); border-style: dashed; }
+.toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.toc a { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; min-width: 0; }
+.toc a b { font-family: var(--f-mono); color: var(--accent); font-size: 13px; }
+
+/* 流程方塊 */
+.flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
+.flow .box { flex: 1 1 0; min-width: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.flow .box b { font-size: 15px; }
+.flow .box .tag { font-family: var(--f-mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+.flow .arr { flex: none; display: grid; place-items: center; padding: 0 6px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.3; }
+
+/* 程式碼 */
+.file { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
+pre.code { margin: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; tab-size: 4; }
+pre.code .cm { color: var(--muted); }
+details.codebox > summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 15px; }
+details.codebox[open] > summary { margin-bottom: 12px; }
+details.codebox { min-width: 0; }
+details.codebox > .file { margin: 0 0 4px; }
+.wrap > *, section > * { min-width: 0; max-width: 100%; }
+
+/* 圖 */
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto; }
+svg text { font-family: var(--f-body); fill: var(--ink); font-size: 14px; }
+svg .t-muted { fill: var(--muted); font-size: 12.5px; }
+svg .t-acc { fill: var(--accent); font-weight: 700; font-size: 13px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .box-acc { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+svg .wire { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .wire-acc { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .wave { stroke-width: 2.5; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+svg .dot { fill: var(--ai); }
+svg .dot2 { fill: var(--do); }
+
+/* 測驗 */
+.quiz-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 15px; }
+.quiz-bar b { font-variant-numeric: tabular-nums; }
+.quiz-bar button, .qz .opt { font: inherit; color: var(--ink); cursor: pointer; }
+.quiz-bar button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; }
+.qz-head { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+.qz-list { display: flex; flex-direction: column; gap: 12px; }
+.qz { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qz .qn { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .06em; }
+.qz .qt { font-weight: 700; font-size: 16px; }
+.qz .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qz .opt { text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.qz .opt code { background: none; padding: 0; }
+.qz .opt:hover:not([disabled]) { border-color: var(--accent); }
+.qz .opt:focus-visible, .quiz-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz .opt[disabled] { cursor: default; }
+.qz .opt.right { border-color: var(--di); background: color-mix(in srgb, var(--di) 14%, var(--surface)); }
+.qz .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.qz .ans { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.qz .ans .ok { color: var(--di); font-weight: 700; } .qz .ans .no { color: var(--bad); font-weight: 700; }
+
+@media (max-width: 680px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qz .opts { grid-template-columns: minmax(0, 1fr); }
+  .flow { flex-direction: column; }
+  .flow .arr { padding: 4px 0; }
+}
+
+/* 專案流程 */
+.steps { display: flex; flex-direction: column; }
+.step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; }
+.step .rail2 { display: flex; flex-direction: column; align-items: center; }
+.step .dot { width: 34px; height: 34px; border-radius: 50%; background: var(--accent); color: var(--surface); display: grid; place-items: center; font-weight: 700; font-family: var(--f-mono); flex: none; }
+.step .ln { flex: 1; width: 2px; background: var(--line); margin-block: 4px; }
+.step .bd { padding-bottom: 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.step .out { font-size: 14px; color: var(--accent); }
+.step .out::before { content: "交付："; font-weight: 700; }
+.cm2 td.hit { background: color-mix(in srgb, var(--di) 14%, var(--surface)); font-weight: 700; }
+.cm2 td.miss { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:16px">
+  <nav class="nav" aria-label="四個部分">
+    <a href="index.html">1 硬體串接</a>
+    <a href="software.html">2 軟體開發</a>
+    <a class="on" href="engineer.html">3 工程師工作</a>
+    <a href="deep-learning.html">4 AI 深度學習</a>
+  </nav>
+  <span class="eyebrow">HALCON 自學・第三部分</span>
+  <h1>HALCON 工程師的工作：清單之外的那一半</h1>
+  <p class="lead">會接硬體、會寫演算法，只是工作的一半。視覺系統廠商的工程師，每天還在做這些事：先評估打得到光、拍得到東西，再跟客戶談清楚驗收標準，最後讓程式在產線上穩定跑好幾年。</p>
+  <div class="answer">
+    <b>先講結論</b>
+    <span>視覺專案失敗，很少是演算法不夠強，多半是<b>取像沒評估好</b>（光打不出瑕疵）、<b>驗收標準沒談清楚</b>（客戶覺得還有漏）、<b>現場不穩</b>（斷線、記憶體、換線出錯）。這一頁就是補這三塊。</span>
+  </div>
+</header>
+
+<section id="overview">
+  <span class="eyebrow">全貌</span>
+  <h2>一個視覺專案的一生</h2>
+  <div class="steps">
+    <div class="step"><div class="rail2"><span class="dot">1</span><span class="ln"></span></div><div class="bd"><b>需求訪談</b><span>要檢什麼、最小瑕疵多小、節拍多快、NG 怎麼處理、要不要接 MES。</span><span class="out">需求規格書（含樣品照片、好壞樣品各一批）</span></div></div>
+    <div class="step"><div class="rail2"><span class="dot">2</span><span class="ln"></span></div><div class="bd"><b>取像評估（E1）</b><span>在實驗室架相機、試光源，確認瑕疵「拍得出來」。這一步決定專案成敗。</span><span class="out">取像報告：選用的相機、鏡頭、光源和實拍照片</span></div></div>
+    <div class="step"><div class="rail2"><span class="dot">3</span><span class="ln"></span></div><div class="bd"><b>POC（可行性驗證）</b><span>用客戶給的樣品跑演算法，算出過殺、漏殺。</span><span class="out">POC 報告、報價</span></div></div>
+    <div class="step"><div class="rail2"><span class="dot">4</span><span class="ln"></span></div><div class="bd"><b>開發與整機</b><span>寫軟體、接 PLC 和手臂、做配方畫面（E3）、多相機節拍（E4）。</span><span class="out">設備＋軟體，廠內測試紀錄</span></div></div>
+    <div class="step"><div class="rail2"><span class="dot">5</span><span class="ln"></span></div><div class="bd"><b>現場安裝與調機</b><span>現場的光、震動、料況都和實驗室不同，要重新調。穩定性（E5）在這裡見真章。</span><span class="out">現場調機紀錄</span></div></div>
+    <div class="step"><div class="rail2"><span class="dot">6</span><span class="ln"></span></div><div class="bd"><b>驗收（E2）與保固</b><span>照合約的標準跑驗收批，簽驗收單；之後換料、加功能、遠端支援。</span><span class="out">驗收報告、操作手冊、部署包（E6）</span></div></div>
+  </div>
+  <nav class="toc" aria-label="本頁章節">
+    <a href="#e1"><b>E1</b>取像評估</a>
+    <a href="#e2"><b>E2</b>專案驗收</a>
+    <a href="#e3"><b>E3</b>參數配方</a>
+    <a href="#e4"><b>E4</b>多相機與節拍</a>
+    <a href="#e5"><b>E5</b>現場穩定性</a>
+    <a href="#e6"><b>E6</b>部署</a>
+  </nav>
+</section>
+
+<div class="quiz-bar"><span>全頁測驗：已作答 <b id="qzDone">0</b> / <b id="qzTotal">0</b>　答對 <b id="qzRight">0</b> 題</span><button type="button" id="qzReset">全部重來</button></div>
+
+<!-- ───────── E1 ───────── -->
+<section id="e1">
+  <span class="eyebrow">E1</span>
+  <h2>取像評估：選相機、鏡頭、光源</h2>
+  <p>客戶只會說「這種刮痕要抓出來」。工程師要把它翻成數字：<b>需要多少像素、鏡頭幾 mm、曝光最長多久、打哪一種光</b>。拍不出來的瑕疵，演算法再強也沒用。</p>
+  <div class="two">
+    <div class="panel">
+      <h3>四個公式</h3>
+      <ul>
+        <li><b>解析度</b> = 最小瑕疵 ÷ 3～4 像素</li>
+        <li><b>相機像素</b> = 視野 ÷ 解析度</li>
+        <li><b>鏡頭焦距</b> ≈ 工作距離 × 感光元件寬 ÷ 視野寬</li>
+        <li><b>最長曝光</b> = 解析度 ÷ 輸送帶速度（移動不超過 1 像素）</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>例子</h3>
+      <p class="muted">視野 120 mm、最小瑕疵 0.2 mm、輸送帶 300 mm/s → 解析度 0.05 mm → 相機至少 2400 像素寬 → 選 500 萬像素 → 曝光不能超過約 160 µs，所以要很亮的頻閃光。</p>
+    </div>
+  </div>
+  <div class="tbl"><table>
+    <thead><tr><th>打光方式</th><th>樣子</th><th>拿來看什麼</th></tr></thead>
+    <tbody>
+      <tr><td>背光</td><td>光從工件後面照，拍出黑色剪影</td><td>外形尺寸、孔位、有沒有缺角</td></tr>
+      <tr><td>同軸光</td><td>光沿著鏡頭方向打下去</td><td>鏡面、金屬表面的刮傷、雷射碼</td></tr>
+      <tr><td>低角度環形光</td><td>光幾乎貼著表面掃過</td><td>凹凸、壓痕、鋼印字</td></tr>
+      <tr><td>穹頂光（漫射）</td><td>光從四面八方均勻打</td><td>曲面、會反光的工件，消掉亮點</td></tr>
+      <tr><td>條形光</td><td>一條或多條，角度可調</td><td>邊緣、特定方向的刮痕</td></tr>
+    </tbody>
+  </table></div>
+  <details class="codebox" open><summary>C# 範例：從需求算出相機、鏡頭、曝光、頻寬</summary>
+<div class="file">Engineer/E1_取像評估.cs</div><pre class="code"><span class="cm">// E1 取像評估：客戶給「視野多大、最小瑕疵多小、輸送帶多快」，算出相機、鏡頭、曝光要怎麼選</span>
+using System;
+
+static class E1_ImagingPlan
+{
+    public static void Run()
+    {
+        <span class="cm">// ① 客戶需求</span>
+        double fovW = 120, fovH = 90;   <span class="cm">// 視野 mm（工件再加一點餘量）</span>
+        double minDefect = 0.2;         <span class="cm">// 最小要抓的瑕疵 mm</span>
+        int pxPerDefect = 4;            <span class="cm">// 瑕疵至少要佔幾個像素才穩（3～4）</span>
+        double speed = 300;             <span class="cm">// 輸送帶速度 mm/s</span>
+        double partsPerSec = 5;         <span class="cm">// 每秒幾個工件</span>
+        double workingDist = 300;       <span class="cm">// 鏡頭到工件距離 mm</span>
+
+        <span class="cm">// ② 需要的解析度和像素數</span>
+        double res = minDefect / pxPerDefect;               <span class="cm">// mm/像素</span>
+        int needW = (int)Math.Ceiling(fovW / res), needH = (int)Math.Ceiling(fovH / res);
+        Console.WriteLine($"需要解析度 {res:F3} mm/像素 → 相機至少 {needW} x {needH}（{needW * (double)needH / 1e6:F1} MP）");
+
+        <span class="cm">// ③ 從候選相機挑第一台夠用的（寬、高、感光元件每格大小 µm、最高幀率）</span>
+        var cams = new (string name, int w, int h, double pixelUm, double fps)[]
+        {
+            ("5MP  2448x2048", 2448, 2048, 3.45, 35),
+            ("12MP 4096x3000", 4096, 3000, 3.45, 30),
+            ("25MP 5120x5120", 5120, 5120, 4.5, 20),
+        };
+        foreach (var c in cams)
+        {
+            if (c.w &lt; needW || c.h &lt; needH) continue;
+
+            <span class="cm">// ④ 鏡頭焦距（近似公式）：焦距 = 工作距離 × 感光元件寬 ÷ 視野寬</span>
+            double sensorW = c.w * c.pixelUm / 1000;  <span class="cm">// mm</span>
+            double focal = workingDist * sensorW / fovW;
+
+            <span class="cm">// ⑤ 曝光上限：工件在曝光期間移動不能超過 1 個像素，不然會糊</span>
+            double realRes = fovW / c.w;
+            double maxExposureUs = realRes / speed * 1e6;
+
+            <span class="cm">// ⑥ 頻寬：GigE 實際大約 110 MB/s</span>
+            double mbPerSec = c.w * (double)c.h * partsPerSec / 1e6;  <span class="cm">// 黑白 8 位元，一個像素 1 byte</span>
+
+            Console.WriteLine($"選 {c.name}：實際 {realRes:F4} mm/像素");
+            Console.WriteLine($"  鏡頭焦距約 {focal:F1} mm → 挑最接近的標準鏡頭（12 / 16 / 25 / 35 mm）");
+            Console.WriteLine($"  曝光不能超過 {maxExposureUs:F0} µs（不然會糊），太暗就加強光或用頻閃");
+            Console.WriteLine($"  資料量 {mbPerSec:F0} MB/s {(mbPerSec &lt; 110 ? "→ GigE 夠用" : "→ GigE 不夠，考慮 10GigE 或 CoaXPress")}");
+            Console.WriteLine($"  幀率需求 {partsPerSec} 張/秒，相機最高 {c.fps} → {(c.fps &gt;= partsPerSec ? "OK" : "不夠")}");
+            return;
+        }
+        Console.WriteLine("✗ 候選相機都不夠：拆成多台相機拍，或改用線掃相機");
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>只用一張照片評估：要拿<b>一批好品和一批壞品</b>，不同顏色、不同批次都要拍過。</li>
+      <li>在實驗室評估很漂亮，現場有窗戶陽光、天花板燈：要加遮光罩。</li>
+      <li>沒留餘量：工件定位誤差、未來換大一號的料，視野都要多抓一點。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E1 測驗</div>
+  <div class="qz-list" data-q="E1"></div>
+</section>
+
+<!-- ───────── E2 ───────── -->
+<section id="e2">
+  <span class="eyebrow">E2</span>
+  <h2>專案驗收：過殺、漏殺、重複性</h2>
+  <p>驗收時客戶會拿一批人工確認過的樣品來跑。結果分成四格，其中兩格是錯的，而且<b>錯法的嚴重程度不一樣</b>。</p>
+  <div class="tbl"><table class="cm2">
+    <thead><tr><th>人工答案＼視覺判定</th><th>判 OK</th><th>判 NG</th></tr></thead>
+    <tbody>
+      <tr><td><b>真的是好品</b></td><td class="hit">✓ 正確</td><td class="miss">✗ 過殺：好的被丟掉，浪費、要人工複判</td></tr>
+      <tr><td><b>真的是壞品</b></td><td class="miss">✗ 漏殺：壞的流到客戶，最嚴重</td><td class="hit">✓ 正確</td></tr>
+    </tbody>
+  </table></div>
+  <div class="two">
+    <div class="panel">
+      <h3>取捨</h3>
+      <p>門檻調嚴，漏殺少、過殺多；調鬆則相反。一般先把<b>漏殺壓到 0</b>，再想辦法降低過殺。目標數字一定要寫進合約或規格書，例如「漏殺 0%、過殺 &lt; 1%」。</p>
+    </div>
+    <div class="panel">
+      <h3>量測重複性（簡化 Gauge R&amp;R）</h3>
+      <p>同一顆工件量 30 次，算標準差。<b>6 倍標準差佔公差的比例</b>：&lt; 10% 很好、10～30% 勉強、&gt; 30% 不能用。量測都不穩，判 OK／NG 一定亂跳。</p>
+    </div>
+  </div>
+  <details class="codebox" open><summary>C# 範例：算過殺率、漏殺率、量測重複性</summary>
+<div class="file">Engineer/E2_驗收.cs</div><pre class="code"><span class="cm">// E2 驗收：用「人工判定的正確答案」對照「視覺判定」，算過殺率、漏殺率；</span>
+<span class="cm">//    再用同一顆工件重複量 30 次，看量測夠不夠穩（簡化版 Gauge R&amp;R）</span>
+using System;
+using System.Linq;
+
+static class E2_Acceptance
+{
+    public static void Run()
+    {
+        <span class="cm">// ① 混淆矩陣：拿 1000 顆人工確認過的樣品跑一遍</span>
+        int goodAsGood = 940;  <span class="cm">// 好的判好 ✓</span>
+        int goodAsBad = 12;    <span class="cm">// 好的判壞 ✗ 過殺：浪費、要人工複判</span>
+        int badAsBad = 46;     <span class="cm">// 壞的判壞 ✓</span>
+        int badAsGood = 2;     <span class="cm">// 壞的判好 ✗ 漏殺：流到客戶手上，最嚴重</span>
+
+        double overkill = goodAsBad * 100.0 / (goodAsGood + goodAsBad);
+        double underkill = badAsGood * 100.0 / (badAsBad + badAsGood);
+        Console.WriteLine($"過殺率 {overkill:F2}%（好的有多少被判壞）");
+        Console.WriteLine($"漏殺率 {underkill:F2}%（壞的有多少被放過）");
+
+        <span class="cm">// 驗收標準要在合約／規格書寫清楚，例如：漏殺 0%、過殺 &lt; 1%</span>
+        Console.WriteLine(underkill == 0 &amp;&amp; overkill &lt; 1 ? "→ 達標" : "→ 未達標：先處理漏殺，再壓過殺");
+
+        <span class="cm">// ② 重複性：同一顆工件、同一個位置，量 30 次</span>
+        double[] widths =
+        {
+            12.351, 12.348, 12.353, 12.350, 12.349, 12.352, 12.351, 12.347, 12.350, 12.354,
+            12.349, 12.351, 12.350, 12.352, 12.348, 12.350, 12.353, 12.349, 12.351, 12.350,
+            12.352, 12.348, 12.350, 12.351, 12.349, 12.353, 12.350, 12.351, 12.348, 12.352,
+        };
+        double mean = widths.Average();
+        double sd = Math.Sqrt(widths.Sum(x =&gt; (x - mean) * (x - mean)) / (widths.Length - 1));
+        double tolerance = 0.10;  <span class="cm">// 規格 12.35 ± 0.05 → 公差帶寬 0.10 mm</span>
+
+        <span class="cm">// 6 倍標準差佔公差的比例：&lt; 10% 很好、10～30% 勉強可接受、&gt; 30% 不能用</span>
+        double pct = 6 * sd / tolerance * 100;
+        Console.WriteLine($"平均 {mean:F4} mm，標準差 {sd:F4} mm，6σ 佔公差 {pct:F1}%");
+        Console.WriteLine(pct &lt; 10 ? "→ 量測系統很穩" : pct &lt;= 30 ? "→ 勉強可接受" : "→ 不能用：先改善取像（光源、對焦、震動）");
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>「瑕疵」的定義沒談清楚：多長的刮痕算 NG？要用<b>限度樣品</b>（剛好合格、剛好不合格的實物）跟客戶確認。</li>
+      <li>驗收樣品太少：50 顆裡 0 個漏殺，不代表一萬顆也是 0。</li>
+      <li>人工判定本身也會錯：有爭議的樣品要請品保再判一次。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E2 測驗</div>
+  <div class="qz-list" data-q="E2"></div>
+</section>
+
+<!-- ───────── E3 ───────── -->
+<section id="e3">
+  <span class="eyebrow">E3</span>
+  <h2>參數配方（Recipe）</h2>
+  <p>一台設備常常要檢好幾種料號，每種的曝光、光源亮度、模板、規格都不同。把這些參數存成<b>一個料號一份配方檔</b>，換線時一次切換，作業員不用（也不該）去碰演算法參數。</p>
+  <div class="two">
+    <div class="panel">
+      <h3>配方檔長這樣（JSON）</h3>
+<pre class="code">{
+  "PartNo": "A1023",
+  "ExposureUs": 4000,
+  "LightLevel": 180,
+  "ModelFile": "A1023.shm",
+  "MinScore": 0.7,
+  "DefectMinArea": 20,
+  "WidthMin": 12.3,
+  "WidthMax": 12.4
+}</pre>
+    </div>
+    <div class="panel">
+      <h3>配方管理的規矩</h3>
+      <ul>
+        <li>讀進來先<b>檢查</b>：數值範圍、上下限、模板檔在不在。</li>
+        <li>存檔前先<b>備份</b>舊檔，改壞了能馬上換回來。</li>
+        <li>權限分級：作業員只能選料號，工程師才能改參數。</li>
+        <li>誰在什麼時候改了什麼，要留紀錄。</li>
+      </ul>
+    </div>
+  </div>
+  <details class="codebox" open><summary>C# 範例：配方存檔、讀取檢查、套用到相機</summary>
+<div class="file">Engineer/E3_配方.cs</div><pre class="code"><span class="cm">// E3 參數配方（Recipe）：每個料號一份 JSON，換線時一次切換曝光、光源、門檻、模板</span>
+using System;
+using System.IO;
+using System.Text.Json;
+using HalconDotNet;
+
+class Recipe
+{
+    public string PartNo { get; set; }
+    public double ExposureUs { get; set; }
+    public int LightLevel { get; set; }      <span class="cm">// 0～255，給 H4 的光源控制器</span>
+    public string ModelFile { get; set; }    <span class="cm">// S4 的形狀模板</span>
+    public double MinScore { get; set; }
+    public int DefectMinArea { get; set; }   <span class="cm">// S3 的瑕疵面積下限</span>
+    public double WidthMin { get; set; }     <span class="cm">// S5 的尺寸規格</span>
+    public double WidthMax { get; set; }
+}
+
+static class E3_Recipe
+{
+    const string Dir = @"D:\vision\recipes";
+
+    public static void Run()
+    {
+        <span class="cm">// ① 建一份配方存檔（實務上是工程師在設定畫面調好按「儲存」）</span>
+        var r = new Recipe
+        {
+            PartNo = "A1023", ExposureUs = 4000, LightLevel = 180, ModelFile = "A1023.shm",
+            MinScore = 0.7, DefectMinArea = 20, WidthMin = 12.30, WidthMax = 12.40,
+        };
+        Save(r);
+
+        <span class="cm">// ② 換線：PLC 或 MES 給料號 → 讀配方 → 檢查 → 套用</span>
+        Recipe now = Load("A1023");
+        Console.WriteLine($"切換到 {now.PartNo}：曝光 {now.ExposureUs} µs、光源 {now.LightLevel}、模板 {now.ModelFile}");
+    }
+
+    static void Save(Recipe r)
+    {
+        Directory.CreateDirectory(Dir);
+        string path = Path.Combine(Dir, r.PartNo + ".json");
+        <span class="cm">// 先備份舊檔：改壞了可以馬上換回來</span>
+        if (File.Exists(path)) File.Copy(path, path + $".{DateTime.Now:yyyyMMddHHmmss}.bak");
+        File.WriteAllText(path, JsonSerializer.Serialize(r, new JsonSerializerOptions { WriteIndented = true }));
+    }
+
+    static Recipe Load(string partNo)
+    {
+        string path = Path.Combine(Dir, partNo + ".json");
+        if (!File.Exists(path)) throw new FileNotFoundException($"沒有料號 {partNo} 的配方，不能開線");
+        var r = JsonSerializer.Deserialize&lt;Recipe&gt;(File.ReadAllText(path));
+
+        <span class="cm">// 讀進來先檢查：不合理的值直接擋下，不要讓產線用錯參數跑</span>
+        if (r.ExposureUs &lt; 10 || r.ExposureUs &gt; 100000) throw new InvalidDataException("曝光值不合理");
+        if (r.WidthMin &gt;= r.WidthMax) throw new InvalidDataException("尺寸上下限顛倒");
+        if (!File.Exists(Path.Combine(Dir, r.ModelFile))) throw new FileNotFoundException("模板檔不見了：" + r.ModelFile);
+        return r;
+    }
+
+    <span class="cm">// ③ 套用到相機（acq 是 H1 開好的相機）</span>
+    public static void ApplyToCamera(HTuple acq, Recipe r)
+    {
+        HOperatorSet.SetFramegrabberParam(acq, "ExposureTime", r.ExposureUs);
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>參數寫死在程式裡：每換一個料號就要改程式、重新編譯。</li>
+      <li>換線時 PLC 給的料號和實際上機的料不同：可以用 S6 讀碼再確認一次。</li>
+      <li>工程師現場改了參數沒存回配方：重開機就回到舊值。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E3 測驗</div>
+  <div class="qz-list" data-q="E3"></div>
+</section>
+
+<!-- ───────── E4 ───────── -->
+<section id="e4">
+  <span class="eyebrow">E4</span>
+  <h2>多相機與節拍（Cycle Time）</h2>
+  <p>產線要求「每 0.5 秒一個」，視覺就必須在 0.5 秒內拍完、檢完、回 PLC。只有一台相機時按順序做就好；多台相機、又要存圖、上傳 MES 時，要把工作拆開，讓<b>慢的事不擋住快的事</b>。</p>
+  <div class="flow">
+    <div class="box"><span class="tag">每台相機一條</span><b>取像執行緒</b><span class="muted">只負責拍</span></div>
+    <div class="arr">佇列</div>
+    <div class="box"><span class="tag">多條一起</span><b>檢測執行緒</b><span class="muted">判 OK／NG，馬上回 PLC</span></div>
+    <div class="arr">佇列</div>
+    <div class="box"><span class="tag">背景</span><b>存檔／上傳</b><span class="muted">存 NG 圖、MES，慢一點沒關係</span></div>
+  </div>
+  <div class="panel">
+    <h3>量節拍要看什麼</h3>
+    <ul>
+      <li><b>平均</b>：大致的速度。</li>
+      <li><b>99% 值、最大值</b>：偶爾一張特別慢（例如 Windows 在背景做事），PLC 等不到就會逾時報警。驗收看的是最壞情況。</li>
+    </ul>
+  </div>
+  <details class="codebox" open><summary>C# 範例：兩台相機、檢測與存檔分開排隊、統計節拍</summary>
+<div class="file">Engineer/E4_多相機節拍.cs</div><pre class="code"><span class="cm">// E4 多相機與節拍：每台相機一條取像執行緒，檢測和存檔分開排隊做，量出每一張花多少時間</span>
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using HalconDotNet;
+
+static class E4_MultiCamera
+{
+    record Job(int Cam, int No, HObject Image, long GrabTicks);
+
+    public static void Run()
+    {
+        string[] devices = { "cam_top", "cam_side" };       <span class="cm">// 兩台相機的 Device 名稱（H1 列出來的）</span>
+        var toInspect = new BlockingCollection&lt;Job&gt;(10);     <span class="cm">// 排隊上限 10 張：檢測跟不上就先擋住取像，不讓記憶體爆掉</span>
+        var toSave = new BlockingCollection&lt;(string file, HObject img)&gt;(100);
+        var cycleMs = new ConcurrentBag&lt;double&gt;();
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));  <span class="cm">// 示範跑 30 秒</span>
+
+        <span class="cm">// ① 取像：每台相機一個執行緒，只負責拍，拍完丟進佇列</span>
+        var grabbers = devices.Select((dev, cam) =&gt; Task.Run(() =&gt;
+        {
+            HOperatorSet.OpenFramegrabber("GigEVision2", 0, 0, 0, 0, 0, 0, "progressive",
+                -1, "default", -1, "false", "default", dev, 0, -1, out HTuple acq);
+            HOperatorSet.GrabImageStart(acq, -1);
+            int no = 0;
+            while (!stop.IsCancellationRequested)
+            {
+                HOperatorSet.GrabImageAsync(out HObject img, acq, -1);
+                toInspect.Add(new Job(cam, ++no, img, Stopwatch.GetTimestamp()));
+            }
+            HOperatorSet.CloseFramegrabber(acq);
+        })).ToArray();
+
+        <span class="cm">// ② 檢測：兩個執行緒一起消化佇列（HALCON 的運算本身也會用多核心）</span>
+        var inspectors = Enumerable.Range(0, 2).Select(_ =&gt; Task.Run(() =&gt;
+        {
+            foreach (var job in toInspect.GetConsumingEnumerable())
+            {
+                bool ok = S3_Defect.Inspect(job.Image, out HObject defects);
+                defects.Dispose();
+                double ms = (Stopwatch.GetTimestamp() - job.GrabTicks) * 1000.0 / Stopwatch.Frequency;
+                cycleMs.Add(ms);
+                if (ok) job.Image.Dispose();
+                else toSave.Add(($"cam{job.Cam}_{job.No}.png", job.Image));  <span class="cm">// NG 圖交給存檔執行緒，自己馬上接下一張</span>
+            }
+        })).ToArray();
+
+        <span class="cm">// ③ 存檔：最慢的硬碟動作放在最後面，不拖慢檢測</span>
+        var saver = Task.Run(() =&gt;
+        {
+            foreach (var (file, img) in toSave.GetConsumingEnumerable())
+            {
+                HOperatorSet.WriteImage(img, "png", 0, file);
+                img.Dispose();
+            }
+        });
+
+        Task.WaitAll(grabbers);
+        toInspect.CompleteAdding(); Task.WaitAll(inspectors);
+        toSave.CompleteAdding(); saver.Wait();
+
+        <span class="cm">// ④ 節拍報告：看平均也要看最大值，偶爾一張很慢就會讓 PLC 逾時</span>
+        var all = cycleMs.OrderBy(x =&gt; x).ToArray();
+        if (all.Length == 0) return;
+        Console.WriteLine($"共 {all.Length} 張，平均 {all.Average():F1} ms，" +
+                          $"99% 在 {all[(int)(all.Length * 0.99)]:F1} ms 內，最慢 {all.Last():F1} ms");
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>佇列沒設上限：檢測跟不上時，影像越堆越多，記憶體爆掉。範例設上限 10，滿了就先擋住取像。</li>
+      <li>多執行緒共用同一個相機或同一個 HDevEngine 程序呼叫：要嘛每個執行緒各一份，要嘛加鎖。</li>
+      <li>NG 圖在存檔執行緒還沒寫完就被 Dispose：誰最後用，誰負責釋放。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E4 測驗</div>
+  <div class="qz-list" data-q="E4"></div>
+</section>
+
+<!-- ───────── E5 ───────── -->
+<section id="e5">
+  <span class="eyebrow">E5</span>
+  <h2>現場穩定性：斷線、記憶體、log</h2>
+  <p>產線設備一天跑 20 小時、一年 300 天。在辦公室跑一小時沒問題，不代表能跑一年。視覺程式最常出事的三件事：</p>
+  <div class="tbl"><table>
+    <thead><tr><th>狀況</th><th>現象</th><th>做法</th></tr></thead>
+    <tbody>
+      <tr><td>相機斷線</td><td>網路線鬆、PoE 交換器重開、相機過熱</td><td>抓例外 → 關掉舊連線 → 每隔幾秒重連，不要整個程式當掉</td></tr>
+      <tr><td>記憶體洩漏</td><td>跑幾天越來越慢，最後當機</td><td>每分鐘記錄記憶體用量；HObject 一律 Dispose</td></tr>
+      <tr><td>查不到原因</td><td>「昨晚停了一次」，但沒人知道為什麼</td><td>所有錯誤寫進 log 檔，一天一個；沒被抓到的例外也要記</td></tr>
+    </tbody>
+  </table></div>
+  <details class="codebox" open><summary>C# 範例：自動重連、記憶體監控、log</summary>
+<div class="file">Engineer/E5_穩定性.cs</div><pre class="code"><span class="cm">// E5 現場穩定性：相機斷線自動重連、記憶體監控、所有錯誤都寫 log</span>
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using HalconDotNet;
+
+static class Log
+{
+    static readonly object gate = new object();
+
+    <span class="cm">// 一天一個檔，現場出事時把這個檔拿回來看</span>
+    public static void Write(string level, string msg)
+    {
+        string line = $"{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff} [{level}] {msg}";
+        lock (gate)
+        {
+            Directory.CreateDirectory("logs");
+            File.AppendAllText(Path.Combine("logs", $"{DateTime.Now:yyyyMMdd}.log"), line + Environment.NewLine);
+        }
+        Console.WriteLine(line);
+    }
+}
+
+static class E5_Stability
+{
+    public static void Run()
+    {
+        <span class="cm">// ① 沒被抓到的例外也要留下紀錄，不然程式默默消失，誰都不知道為什麼</span>
+        AppDomain.CurrentDomain.UnhandledException += (s, e) =&gt; Log.Write("FATAL", e.ExceptionObject.ToString());
+
+        HTuple acq = null;
+        long lastMemLog = 0;
+        int frames = 0;
+        while (true)
+        {
+            try
+            {
+                <span class="cm">// ② 沒連線就連；連不上每 2 秒重試一次，不要讓程式整個掛掉</span>
+                if (acq == null)
+                {
+                    HOperatorSet.OpenFramegrabber("GigEVision2", 0, 0, 0, 0, 0, 0, "progressive",
+                        -1, "default", -1, "false", "default", "cam_top", 0, -1, out acq);
+                    HOperatorSet.SetFramegrabberParam(acq, "grab_timeout", 5000);
+                    HOperatorSet.GrabImageStart(acq, -1);
+                    Log.Write("INFO", "相機已連線");
+                }
+
+                HOperatorSet.GrabImageAsync(out HObject img, acq, -1);
+                img.Dispose();
+                frames++;
+            }
+            catch (HalconException ex)
+            {
+                <span class="cm">// ③ 取像失敗：關掉舊連線，下一圈重開（網路線鬆、相機重新上電都會走這裡）</span>
+                Log.Write("ERROR", $"取像失敗 {ex.GetErrorCode()}：{ex.Message}，2 秒後重連");
+                try { if (acq != null) HOperatorSet.CloseFramegrabber(acq); } catch { }
+                acq = null;
+                Thread.Sleep(2000);
+            }
+
+            <span class="cm">// ④ 每分鐘記一次記憶體：一直往上爬就是有東西沒 Dispose</span>
+            if (Stopwatch.GetTimestamp() - lastMemLog &gt; Stopwatch.Frequency * 60)
+            {
+                lastMemLog = Stopwatch.GetTimestamp();
+                long mb = Process.GetCurrentProcess().PrivateMemorySize64 / 1024 / 1024;
+                Log.Write("INFO", $"已處理 {frames} 張，記憶體 {mb} MB");
+                if (mb &gt; 4000) Log.Write("WARN", "記憶體超過 4 GB，檢查有沒有 HObject 沒釋放");
+            }
+        }
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li><code>catch { }</code> 把錯誤吞掉、什麼都沒記：出事時完全沒線索。</li>
+      <li>log 寫太多（每張圖都寫一大串）：硬碟一下就滿。正常流程少寫，錯誤詳細寫。</li>
+      <li>沒有心跳：電腦當了，PLC 不知道。可以每秒寫一個會跳動的值給 PLC，PLC 發現不跳就報警（SCADA 常用的心跳做法）。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E5 測驗</div>
+  <div class="qz-list" data-q="E5"></div>
+</section>
+
+<!-- ───────── E6 ───────── -->
+<section id="e6">
+  <span class="eyebrow">E6</span>
+  <h2>部署：裝到產線電腦</h2>
+  <p>開發電腦上能跑，搬到產線電腦常常跑不起來：少裝東西、版本不對、授權沒插、路徑不同。所以要有一份<b>部署清單</b>，加上程式開機時的<b>自我檢查</b>。</p>
+  <div class="tbl"><table>
+    <thead><tr><th>項目</th><th>要確認的事</th></tr></thead>
+    <tbody>
+      <tr><td>HALCON Runtime</td><td>版本和開發時一樣（NuGet 的 HalconDotNet 也一樣）；產線用 Runtime 授權</td></tr>
+      <tr><td>授權</td><td>加密狗插上、授權檔放對位置；備一支加密狗或授權方案</td></tr>
+      <tr><td>驅動</td><td>相機（GigE／USB3）、擷取卡、NVIDIA 顯卡驅動版本</td></tr>
+      <tr><td>程式與檔案</td><td>執行檔、.hdvp 程序、.shm 模板、.hdl 深度學習模型、配方</td></tr>
+      <tr><td>Windows 設定</td><td>關自動更新重開機、關睡眠、網卡省電關掉、防火牆放行</td></tr>
+      <tr><td>備份</td><td>整份程式和配方的備份；最好有整顆硬碟的映像檔，壞了可以直接還原</td></tr>
+    </tbody>
+  </table></div>
+  <details class="codebox" open><summary>C# 範例：開機自我檢查，不過就不開線</summary>
+<div class="file">Engineer/E6_部署檢查.cs</div><pre class="code"><span class="cm">// E6 部署：產線電腦開機自我檢查，有一項不過就不開線，並說清楚是哪一項</span>
+using System;
+using System.IO;
+using HalconDotNet;
+
+static class E6_Deploy
+{
+    const string ExpectedHalcon = "24.11";  <span class="cm">// 開發時用的 HALCON 版本</span>
+
+    public static void Run()
+    {
+        int fail = 0;
+        void Check(string name, Func&lt;string&gt; test)
+        {
+            try
+            {
+                string problem = test();
+                Console.WriteLine(problem == null ? $"✓ {name}" : $"✗ {name}：{problem}");
+                if (problem != null) fail++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"✗ {name}：{ex.Message}");
+                fail++;
+            }
+        }
+
+        <span class="cm">// ① HALCON 有裝、授權有效、版本對（第一個 HALCON 指令就會檢查授權）</span>
+        Check("HALCON 版本與授權", () =&gt;
+        {
+            HOperatorSet.GetSystem("version", out HTuple v);
+            return v.S.StartsWith(ExpectedHalcon) ? null : $"裝的是 {v.S}，程式是用 {ExpectedHalcon} 開發的";
+        });
+
+        <span class="cm">// ② 需要的檔案都在：模板、HDevelop 程序、配方</span>
+        foreach (var f in new[] { @"D:\vision\recipes\A1023.json", @"D:\vision\recipes\A1023.shm", @"C:\vision\procedures\inspect_part.hdvp" })
+            Check($"檔案 {Path.GetFileName(f)}", () =&gt; File.Exists(f) ? null : "找不到");
+
+        <span class="cm">// ③ 存圖的硬碟：寫得進去、空間夠</span>
+        Check("存圖硬碟", () =&gt;
+        {
+            var d = new DriveInfo(@"D:\");
+            long freeGb = d.AvailableFreeSpace / 1024 / 1024 / 1024;
+            string probe = @"D:\vision\NG\_probe.tmp";
+            Directory.CreateDirectory(Path.GetDirectoryName(probe));
+            File.WriteAllText(probe, "ok"); File.Delete(probe);
+            return freeGb &gt;= 50 ? null : $"只剩 {freeGb} GB";
+        });
+
+        <span class="cm">// ④ 相機都找得到</span>
+        Check("相機", () =&gt;
+        {
+            HOperatorSet.InfoFramegrabber("GigEVision2", "device", out HTuple info, out HTuple devices);
+            return devices.Length &gt;= 2 ? null : $"只找到 {devices.Length} 台，應該有 2 台";
+        });
+
+        Console.WriteLine(fail == 0 ? "全部通過，可以開線" : $"{fail} 項不通過，先處理再開線");
+    }
+}</pre>
+  </details>
+  <div class="warn"><b>常見坑</b>
+    <ul>
+      <li>路徑寫死成開發電腦的（例如 C:\Users\某人\Desktop）：產線電腦沒有這個路徑。</li>
+      <li>產線電腦被拿去裝其他軟體、連外網：病毒、更新都可能讓設備停。</li>
+      <li>只有原廠工程師知道怎麼裝：部署步驟要寫成文件，交給客戶的設備課。</li>
+    </ul>
+  </div>
+  <div class="qz-head">E6 測驗</div>
+  <div class="qz-list" data-q="E6"></div>
+</section>
+
+<footer class="muted" style="font-size:14px">上一部分：<a href="software.html">軟體開發</a>　下一部分：<a href="deep-learning.html">AI 深度學習</a></footer>
+</div>
+
+<script>
+// 每節 3 題：q 題目、o 選項、a 正確答案（0 起算）、e 解說
+var QUIZ = {
+  E1: [
+    { q: '輸送帶 300 mm/s，解析度 0.05 mm/像素，曝光最長大約多少才不會糊？', o: ['約 167 µs', '約 6 ms', '約 1 秒', '越長越好'], a: 0,
+      e: '0.05 ÷ 300 = 0.000167 秒 ≈ 167 µs。曝光期間工件移動不超過 1 個像素。' },
+    { q: '要看金屬鏡面上的細微刮傷，最常用哪種光？', o: ['背光', '同軸光', '自然光', '不用打光'], a: 1,
+      e: '同軸光沿鏡頭方向打下，平整的鏡面反射很亮，刮傷把光散開就變暗，對比最明顯。' },
+    { q: '取像評估時，正確的做法是？', o: ['拍一張最漂亮的就好', '拿一批好品和一批壞品，各種批次、顏色都拍', '只拍壞品', '直接在客戶產線上試'], a: 1,
+      e: '要確認所有會遇到的情況都拍得出差異，評估才可靠。' }
+  ],
+  E2: [
+    { q: '「壞品被判成好品」叫什麼？', o: ['過殺', '漏殺', '重複性', '節拍'], a: 1,
+      e: '漏殺是壞的流出去，到客戶手上，通常是最嚴重的錯。' },
+    { q: '1000 顆好品裡有 12 顆被判 NG，過殺率大約？', o: ['12%', '1.2%', '0.12%', '88%'], a: 1,
+      e: '12 ÷ 1000 = 1.2%。' },
+    { q: '同一顆工件量 30 次，6 倍標準差佔公差 45%，代表？', o: ['量測系統很穩', '勉強可以', '量測系統不穩，不能拿來判 OK／NG', '跟量測無關'], a: 2,
+      e: '超過 30% 就不能用。要先改善取像（光源、對焦、震動、定位）。' }
+  ],
+  E3: [
+    { q: '為什麼要把參數存成「每個料號一份配方檔」？', o: ['檔案比較好看', '換線時一次切換，不用改程式', '讓程式變快', 'HALCON 規定'], a: 1,
+      e: '參數和程式分開：換料只要選配方，不用重新編譯，也不會改錯別的料號。' },
+    { q: '讀配方時發現「尺寸下限比上限大」，程式應該？', o: ['照樣開線', '擋下來，說清楚哪裡不合理', '自動把兩個數字對調', '刪掉配方'], a: 1,
+      e: '不合理的參數直接擋下，比讓產線用錯參數跑一整班好得多。' },
+    { q: '下面哪個做法比較好？', o: ['作業員可以隨意改所有參數', '作業員只能選料號，工程師才能改參數，並留下修改紀錄', '參數寫死在程式裡', '不用備份'], a: 1,
+      e: '權限分級＋修改紀錄，出問題時才查得到是誰、什麼時候改的。' }
+  ],
+  E4: [
+    { q: '為什麼把「存 NG 圖」放到另一個執行緒？', o: ['存檔比較慢，不想拖慢檢測和回 PLC', '因為 HALCON 規定', '這樣圖片比較清楚', '為了省電'], a: 0,
+      e: '寫硬碟、上傳網路都可能偶爾卡住，放背景做，產線節拍不受影響。' },
+    { q: '量節拍時，除了平均時間，還一定要看？', o: ['最慢那幾張（99% 值、最大值）', '最快那張', '影像大小', 'CPU 溫度'], a: 0,
+      e: 'PLC 等的是每一張。偶爾一張超時就會報警停線，所以驗收看最壞情況。' },
+    { q: '取像和檢測之間的佇列為什麼要設上限？', o: ['讓程式好讀', '檢測跟不上時，影像不會無限堆積把記憶體吃光', '加快取像', '沒有理由'], a: 1,
+      e: '有上限時，滿了就讓取像等一下；沒上限的話，記憶體會一直漲到當機。' }
+  ],
+  E5: [
+    { q: '取像時網路線鬆了，好的程式應該？', o: ['整個程式當掉', '記 log、關掉舊連線，每隔幾秒自動重連', '一直狂重試，每秒幾千次', '什麼都不做'], a: 1,
+      e: '自動重連讓現場重新插好線就能恢復；間隔幾秒避免把 CPU 和網路塞爆。' },
+    { q: '程式跑三天後越來越慢、記憶體一直上升，最可能是？', o: ['相機壞了', '有 HObject 沒有 Dispose（記憶體洩漏）', '光源太亮', '硬碟太大'], a: 1,
+      e: '每分鐘記錄記憶體用量，很快就能看出有沒有在漲。' },
+    { q: '<code>catch { }</code>（抓到例外但什麼都不做）的問題是？', o: ['程式會變慢', '錯誤被吞掉，出事時完全查不到原因', '編譯不過', '沒有問題'], a: 1,
+      e: '至少要寫進 log。現場最怕「昨晚停了，但不知道為什麼」。' }
+  ],
+  E6: [
+    { q: '產線電腦的 HALCON 版本和開發時不一樣，會怎樣？', o: ['完全沒影響', '程式可能一啟動就出錯，或結果不同', '速度會變快', '授權會自動升級'], a: 1,
+      e: 'HalconDotNet 版本要和安裝的 HALCON 一致，模型檔、演算法行為也可能因版本而不同。' },
+    { q: '開機自我檢查發現模板檔不見了，應該？', o: ['照樣開線，等出錯再說', '不開線，畫面明確顯示少了哪個檔案', '自動重新建模板', '關機'], a: 1,
+      e: '在開線前擋下來，比生產到一半才出錯好處理得多。' },
+    { q: '下面哪一項是產線電腦要關掉的？', o: ['HALCON 授權', 'Windows 自動更新後自動重開機', '相機驅動', 'log 功能'], a: 1,
+      e: '半夜自動重開機，產線就停了。睡眠、網卡省電也要關掉。' }
+  ]
+};
+(function () {
+  var done = document.getElementById('qzDone'), right = document.getElementById('qzRight');
+  var letters = ['A', 'B', 'C', 'D'];
+  var lists = document.querySelectorAll('.qz-list[data-q]');
+  var state = {};
+
+  function score() {
+    var d = 0, r = 0;
+    Object.keys(state).forEach(function (key) {
+      state[key].forEach(function (v, i) { if (v != null) { d++; if (v === QUIZ[key][i].a) r++; } });
+    });
+    done.textContent = d; right.textContent = r;
+  }
+
+  function answer(key, i, k, card) {
+    if (state[key][i] != null) return;
+    state[key][i] = k;
+    var Q = QUIZ[key][i];
+    card.querySelectorAll('.opt').forEach(function (b, j) {
+      b.disabled = true;
+      if (j === Q.a) b.classList.add('right');
+      else if (j === k) b.classList.add('wrong');
+    });
+    var ok = k === Q.a;
+    var box = document.createElement('div');
+    box.className = 'ans';
+    box.innerHTML = '<span class="' + (ok ? 'ok">✓ 答對了' : 'no">✗ 答錯了，正確答案是 ' + letters[Q.a]) + '</span><span>' + Q.e + '</span>';
+    card.appendChild(box);
+    score();
+  }
+
+  function render() {
+    var total = 0;
+    lists.forEach(function (list) {
+      var key = list.getAttribute('data-q');
+      var qs = QUIZ[key] || [];
+      state[key] = qs.map(function () { return null; });
+      list.innerHTML = '';
+      qs.forEach(function (Q, i) {
+        total++;
+        var card = document.createElement('div');
+        card.className = 'qz';
+        card.innerHTML = '<span class="qn">' + key + '－' + (i + 1) + '</span><span class="qt">' + Q.q + '</span><div class="opts"></div>';
+        var opts = card.querySelector('.opts');
+        Q.o.forEach(function (t, k) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'opt';
+          b.innerHTML = '<b>' + letters[k] + '.</b> ' + t;
+          b.addEventListener('click', function () { answer(key, i, k, card); });
+          opts.appendChild(b);
+        });
+        list.appendChild(card);
+      });
+    });
+    document.getElementById('qzTotal').textContent = total;
+    score();
+  }
+
+  document.getElementById('qzReset').addEventListener('click', render);
+  render();
+})();
+</script>
+</body>
+</html>
