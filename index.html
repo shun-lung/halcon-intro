@@ -911,6 +911,7 @@ static class H5_Trigger
       <tr><td>00003</td><td>Done</td><td>電腦</td><td>檢測完成，結果可以讀</td></tr>
       <tr><td>00004</td><td>OK</td><td>電腦</td><td>良品</td></tr>
       <tr><td>00005</td><td>NG</td><td>電腦</td><td>不良品</td></tr>
+      <tr><td>40001</td><td>心跳 Heartbeat</td><td>PLC</td><td>每秒 +1；數字不跳 = PLC 停了（保持暫存器，不是線圈）</td></tr>
     </tbody>
   </table></div>
   <details class="codebox" open><summary>C# 範例：NModbus 交握＋拍照檢測</summary>
@@ -919,7 +920,10 @@ static class H5_Trigger
 <span class="cm">// WriteMultipleCoils(站號, 起始位址, 一串 true/false)：從「起始位址」開始，一次寫好幾個「連續」的線圈</span>
 <span class="cm">//   好處：一筆指令、同一瞬間一起變，PLC 不會看到「寫到一半」的狀態</span>
 <span class="cm">//   前提：這幾個點在位址表上必須是連號（00002、00003、00004…），中間不能跳號</span>
+<span class="cm">// 心跳：PLC 每秒把保持暫存器 40001 加 1（對點表第 6 列）。數字有在變 = PLC 還活著</span>
+<span class="cm">//   心跳停了（PLC 停機、程式卡住）→ 先暫停交握；網路整個斷了 → 讀取會丟例外，程式結束並說明原因</span>
 using System;
+using System.IO;
 using System.Net.Sockets;
 using System.Threading;
 using HalconDotNet;
@@ -935,6 +939,15 @@ static class H6_PlcHandshake
     const ushort Ng = 4;       <span class="cm">// 電腦寫：不良品</span>
     const byte Unit = 1;
 
+    <span class="cm">// 心跳在「保持暫存器」（4xxxx），和上面的線圈（0xxxx）是不同的櫃子，所以也從 0 開始：程式的 0 = 40001</span>
+    const ushort Heartbeat = 0;
+    const double HeartbeatTimeoutSec = 3;  <span class="cm">// 和 PLC 工程師對好的逾時：3 秒沒變就當 PLC 停了</span>
+
+    static ushort beatLast;           <span class="cm">// 上一次讀到的心跳數字</span>
+    static DateTime beatChanged;      <span class="cm">// 最後一次看到數字在變的時間</span>
+    static DateTime beatNextRead;     <span class="cm">// 下一次要讀心跳的時間</span>
+    static bool plcAlive = true;      <span class="cm">// 目前判斷 PLC 是不是還活著</span>
+
     public static void Run()
     {
         using var tcp = new TcpClient("192.168.1.10", 502);
@@ -949,9 +962,21 @@ static class H6_PlcHandshake
             <span class="cm">// 為什麼：上次程式如果當掉，可能留下 Done=1 或 OK=1，PLC 會以為「有新結果」而放行工件</span>
             <span class="cm">// 為什麼用一次寫 4 個：一筆指令就清完，不會清到一半</span>
             plc.WriteMultipleCoils(Unit, Busy, new[] { false, false, false, false });
+
+            <span class="cm">// 心跳的起點：先讀一次現在的數字，從這一刻開始計時</span>
+            beatLast = plc.ReadHoldingRegisters(Unit, Heartbeat, 1)[0];
+            beatChanged = DateTime.Now;
+
             bool last = false;
             while (true)
             {
+                <span class="cm">// ④ 先看心跳：PLC 沒在跳，讀到的 Trigger 不可信，這一圈先不交握</span>
+                if (!CheckHeartbeat(plc))
+                {
+                    Thread.Sleep(100);
+                    continue;
+                }
+
                 bool trig = plc.ReadCoils(Unit, Trigger, 1)[0];
                 <span class="cm">// ① 只在「0 變 1」那一刻動作；一直是 1 不能重拍</span>
                 if (trig &amp;&amp; !last)
@@ -980,10 +1005,37 @@ static class H6_PlcHandshake
                 Thread.Sleep(10);  <span class="cm">// 輪詢間隔：太長會拖慢節拍，太短會塞爆 PLC</span>
             }
         }
+        catch (Exception ex) when (ex is IOException || ex is SocketException || ex is TimeoutException)
+        {
+            <span class="cm">// 網路線拔掉、PLC 斷電：連讀都讀不到，會跑到這裡（重新連線的做法見 E5）</span>
+            Console.WriteLine("✗ 和 PLC 的連線斷了：" + ex.Message);
+        }
         finally
         {
             HOperatorSet.CloseFramegrabber(acq);
         }
+    }
+
+    <span class="cm">// 每 0.5 秒讀一次心跳：數字有變 = PLC 還活著；超過 3 秒都沒變 = PLC 停了</span>
+    static bool CheckHeartbeat(IModbusMaster plc)
+    {
+        if (DateTime.Now &lt; beatNextRead) return plcAlive;   <span class="cm">// 還沒到時間，沿用上一次的判斷</span>
+        beatNextRead = DateTime.Now.AddMilliseconds(500);   <span class="cm">// 不用每 10 毫秒都讀，0.5 秒一次就夠</span>
+
+        ushort beat = plc.ReadHoldingRegisters(Unit, Heartbeat, 1)[0];
+        if (beat != beatLast)   <span class="cm">// 只看「有沒有變」，不看大小：數到 65535 會跳回 0，也算有變</span>
+        {
+            beatLast = beat;
+            beatChanged = DateTime.Now;
+            if (!plcAlive) Console.WriteLine("✓ PLC 心跳恢復，繼續交握");
+            plcAlive = true;
+        }
+        else if (plcAlive &amp;&amp; (DateTime.Now - beatChanged).TotalSeconds &gt; HeartbeatTimeoutSec)
+        {
+            Console.WriteLine($"✗ PLC 心跳 {HeartbeatTimeoutSec} 秒沒變：PLC 可能停機或程式卡住，先暫停交握");
+            plcAlive = false;
+        }
+        return plcAlive;
     }
 
     <span class="cm">// 最簡單的檢測：暗色區域面積超過 500 像素就算 NG（第二部分會細講）</span>
@@ -1073,6 +1125,7 @@ static class H6_PlcHandshake
       <li>同一個工件判兩次：用「Trigger 一直是 1」當條件，而不是「從 0 變 1」。</li>
       <li>PLC 偶爾讀到上一個工件的結果：先寫 Done 再寫結果，順序反了。</li>
       <li>電腦當機時 PLC 傻等：PLC 那邊要有逾時（例如 Trigger 後 3 秒沒 Done 就報警）。</li>
+      <li>PLC 停機時電腦不知道：讀心跳 40001，<b>只看數字有沒有變</b>，不看大小（數到 65535 會跳回 0）。超過逾時沒變，就先暫停交握。</li>
     </ul>
   </div>
   <div class="qz-head">H6 測驗</div>
@@ -1308,6 +1361,8 @@ var QUIZ = {
       e: '軟體觸發走的是同一套觸發流程，很適合在辦公室先把程式測好。' }
   ],
   H6: [
+    { q: '程式每 0.5 秒讀一次心跳 40001，連續 3 秒都是 1234，代表？', o: ['PLC 很正常', 'PLC 可能停機或程式卡住，先暫停交握', '網路線一定斷了', '要把心跳清成 0'], a: 1,
+      e: '心跳是 PLC 每秒 +1 的數字，3 秒沒變代表 PLC 沒在跑。網路斷了的話，連讀都讀不到，會直接報錯，不會讀到同一個數字。' },
     { q: '和 PLC 工程師對位址表時，他看不懂 C#，最好拿什麼給他看？', o: ['C# 程式碼', '點位表＋時序圖', 'HALCON 的範例程式', '相機規格書'], a: 1,
       e: 'PLC 工程師天天看點位表和波形圖。把程式翻成「哪一格、誰寫、什麼時候變 1 / 變 0」，他就能對。' },
     { q: '為什麼要請 PLC 工程師把 Busy、Done、OK、NG 排成連號？', o: ['比較好看', '程式用 WriteMultipleCoils 從起始位址一次寫連續好幾格，跳號會寫錯位置', 'PLC 規定一定要連號', 'Modbus 不支援跳號'], a: 1,

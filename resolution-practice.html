@@ -217,6 +217,7 @@ table.ft td.r { font-family: var(--f-mono); font-weight: 700; color: var(--accen
     <thead><tr><th>相機</th><th>橫向像素（Horizontal Pixels）</th><th>直向像素（Vertical Pixels）</th><th>像素尺寸（Pixel Size）</th></tr></thead>
     <tbody id="camT"></tbody>
   </table></div>
+  <p class="muted">鏡頭靶面（Lens Format）能蓋住的晶片對角線：<span id="fmtT"></span>。口訣：<b>鏡頭的靶面 ≥ 相機的晶片</b>。</p>
   <p class="muted">市售鏡頭焦距（Focal Length）：<span id="lensT"></span> mm。規則照 SOP：算出來的焦距和市售差不到 5%，直接用；差太多就選<b>大一號</b>，再把工作距離拉長。</p>
 </section>
 
@@ -233,8 +234,13 @@ table.ft td.r { font-family: var(--f-mono); font-weight: 700; color: var(--accen
     {name: '2000 萬', px: 5472, py: 3648, ps: 2.4},
   ];
   const LENS = [4, 6, 8, 12, 16, 25, 35, 50, 75, 100];
+  // 鏡頭靶面（Lens Format）：能蓋住的晶片對角線（mm），鏡頭廠常見標準值
+  const FMT = [{n: '1/2"', d: 8.0}, {n: '1/1.8"', d: 8.9}, {n: '2/3"', d: 11.1}, {n: '1/1.2"', d: 13.3}, {n: '1"', d: 16.0}, {n: '1.1"', d: 17.6}];
+  // 出靶面題目用的晶片（除了上面 5 台，再加幾種常見的）
+  const SENS = CAMS.concat([{name: '160 萬', px: 1440, py: 1080, ps: 3.45}, {name: '630 萬', px: 3072, py: 2048, ps: 2.4}, {name: '880 萬', px: 4096, py: 2160, ps: 3.45}]);
   $('camT').innerHTML = CAMS.map(c => `<tr><td>${c.name}</td><td>${c.px}</td><td>${c.py}</td><td>${c.ps} µm</td></tr>`).join('');
   $('lensT').textContent = LENS.join('、');
+  $('fmtT').textContent = FMT.map(x => `${x.n} ${x.d} mm`).join('、');
 
   // ---------- 小工具 ----------
   const R = (a, b, st = 1) => a + st * Math.floor(Math.random() * (Math.floor((b - a) / st) + 1));
@@ -351,6 +357,24 @@ table.ft td.r { font-family: var(--f-mono); font-weight: 700; color: var(--accen
           ask: '晶片寬', unit: 'mm', ans: s, dec: 2, tol: 0.01,
           steps: [step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(s, 2), 'mm')],
           mean: `÷ 1000 是把 µm（微米）換成 mm。晶片寬是算焦距要用的數字。`,
+        };
+      },
+    },
+    format: {
+      name: '靶面', en: 'Lens Format', sop: '步驟 4 第 6 段',
+      gen: () => ({c: R(0, SENS.length - 1)}),
+      make: v => {
+        const c = SENS[v.c], w = c.px * c.ps / 1000, h = c.py * c.ps / 1000, dg = Math.sqrt(w * w + h * h);
+        const ok = FMT.find(x => x.d >= dg), opts = FMT.map(x => `${x.n}（${x.d} mm）`);
+        return {
+          text: `${c.name} 相機（${g(c.px + ' × ' + c.py, 'px')}，每個像素 ${g(c.ps, 'µm')}）。鏡頭的靶面要蓋得住晶片，四個角才不會變黑。<b>最小</b>要選哪一種靶面的鏡頭？`,
+          ask: '選靶面', choices: opts, ans: FMT.indexOf(ok),
+          steps: [
+            step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(w, 2), 'mm'),
+            step('晶片高', 'Sensor Height', '直向像素 × 像素尺寸 ÷ 1000', `${c.py} px × ${c.ps} µm ÷ 1000`, f(h, 2), 'mm'),
+            step('晶片對角線', 'Sensor Diagonal', '√(晶片寬² + 晶片高²)', `√(${f(w, 2)}² + ${f(h, 2)}²) mm`, f(dg, 2), 'mm'),
+          ],
+          mean: `晶片對角線 ${f(dg, 2)} mm，表上第一個 ≥ ${f(dg, 2)} mm 的是 ${ok.n}（${ok.d} mm）。比它小的鏡頭會暗角（四角變黑）；比它大的也可以用（1" 鏡頭裝 2/3" 相機沒問題），只是比較貴、比較大。`,
         };
       },
     },
