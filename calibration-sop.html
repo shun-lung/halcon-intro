@@ -1,0 +1,1833 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>視覺解析度與校正 SOP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* 版面：手機 App 填單。上方固定結果列＋步驟頁籤，一次一張填單卡，教學收在「看教學」裡 */
+:root{
+  --bg:#eef1f3; --panel:#ffffff; --ink:#1b2328; --muted:#5b6870; --line:#d3dade;
+  --accent:#b8650a; --accent-soft:#fbefe0; --soft:#f5f7f8;
+  --good:#1f7a4d; --good-soft:#e3f3ea; --warn:#9a6a00; --warn-soft:#fbf1d6; --bad:#b3261e; --bad-soft:#fbe5e3;
+  --info:#2a5f86; --info-soft:#e4eef6;
+  --grid:#c4cdd2; --cell:#e7a24a;
+  --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#13181b; --panel:#1b2226; --ink:#e3e8ea; --muted:#94a2a9; --line:#2e383d;
+  --accent:#f0a24a; --accent-soft:#3a2a17; --soft:#161c1f;
+  --good:#5cc995; --good-soft:#163227; --warn:#e8c160; --warn-soft:#3a3117; --bad:#f08b83; --bad-soft:#3d1d1b;
+  --info:#8cc0e8; --info-soft:#18293a;
+  --grid:#3a464c; --cell:#c27a2c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#13181b; --panel:#1b2226; --ink:#e3e8ea; --muted:#94a2a9; --line:#2e383d;
+  --accent:#f0a24a; --accent-soft:#3a2a17; --soft:#161c1f;
+  --good:#5cc995; --good-soft:#163227; --warn:#e8c160; --warn-soft:#3a3117; --bad:#f08b83; --bad-soft:#3d1d1b;
+  --info:#8cc0e8; --info-soft:#18293a;
+  --grid:#3a464c; --cell:#c27a2c; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.en{font-size:.84em;color:var(--muted);font-weight:400;letter-spacing:0}
+.kpi span i{font-style:normal;margin-left:4px;opacity:.85}
+table.vocab{border-collapse:collapse;width:100%;font-size:.92rem}
+table.vocab th,table.vocab td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+table.vocab th{font-size:.8rem;color:var(--muted);font-weight:500}
+table.vocab td:nth-child(2){font-family:var(--mono);color:var(--accent)}
+.tablewrap{overflow-x:auto;min-width:0}
+
+html,body{margin:0}
+.card>*,details.learn .body>*{min-width:0}
+details.learn{min-width:0;max-width:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.65;padding-bottom:60px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.gut{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.inner{max-width:760px;margin:0 auto}
+header{padding-block:22px 8px}
+header h1{margin:0;font-size:1.45rem;letter-spacing:.02em;text-wrap:balance}
+header p{margin:2px 0 0;color:var(--muted);font-size:.92rem}
+
+/* 固定結果列 */
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;border-bottom:1px solid var(--line)}
+.kpis{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.kpi{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 10px;display:flex;flex-direction:column;min-width:92px}
+.kpi span{font-size:.72rem;color:var(--muted);letter-spacing:.04em}
+.kpi b{font-family:var(--mono);font-size:.98rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi.good{border-color:var(--good)} .kpi.good b{color:var(--good)}
+.kpi.warn{border-color:var(--warn)} .kpi.warn b{color:var(--warn)}
+.kpi.bad{border-color:var(--bad)} .kpi.bad b{color:var(--bad)}
+.tabs{display:flex;gap:4px;overflow-x:auto;margin-top:8px}
+.tabs button{flex:0 0 auto;font:inherit;font-size:.86rem;padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center}
+.tabs button .no{font-family:var(--mono);font-size:.78rem}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.tabs button .dot{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.tabs button .dot.on{background:var(--good)}
+
+main{padding-block:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.card h2{margin:0;font-size:1.2rem;text-wrap:balance}
+.card .lead{margin:-6px 0 0;color:var(--muted);font-size:.92rem}
+.tip{font-size:.85rem;color:var(--info);background:var(--info-soft);border-radius:8px;padding:7px 10px}
+
+/* 欄位 */
+.form{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fld{padding:11px 14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px);gap:4px 12px;align-items:center;border-top:1px solid var(--line)}
+.fld:first-child{border-top:0}
+.fld .lb{display:flex;flex-direction:column;min-width:0}
+.fld label{font-weight:500}
+.chip{font-size:.72rem;padding:1px 7px;border-radius:999px;align-self:flex-start;margin-top:2px;letter-spacing:.03em}
+.chip.user{color:var(--accent);border:1px solid var(--accent)}
+.chip.auto{color:var(--info);background:var(--info-soft)}
+.chip.none{color:var(--muted);border:1px dashed var(--line)}
+.fld .in{display:flex;align-items:center;gap:6px;min-width:0}
+.fld input,.fld select{font:inherit;font-family:var(--mono);font-size:1.02rem;padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.fld select{text-align:left;font-family:var(--sans);font-size:.92rem}
+.fld[data-src="auto"] input{background:var(--info-soft);color:var(--info);border-color:transparent;font-weight:600}
+.fld .unit{font-size:.82rem;color:var(--muted);min-width:40px}
+.fld .clr{font:inherit;border:0;background:none;color:var(--muted);cursor:pointer;padding:2px 4px;font-size:1rem;line-height:1;visibility:hidden}
+.fld[data-src="user"] .clr{visibility:visible}
+.fld .cap{grid-column:1/-1;font-size:.82rem;color:var(--muted)}
+.fld[data-src="auto"] .cap{color:var(--info)}
+.fld .cap code{font-family:var(--mono);font-size:.8rem}
+.fld.wide{grid-template-columns:1fr}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+.verdict{padding:10px 12px;border-radius:8px;font-size:.93rem}
+.verdict.good{background:var(--good-soft);color:var(--good)}
+.verdict.warn{background:var(--warn-soft);color:var(--warn)}
+.verdict.bad{background:var(--bad-soft);color:var(--bad)}
+.verdict.info{background:var(--info-soft);color:var(--info)}
+.verdict:empty{display:none}
+
+.scen{display:flex;flex-wrap:wrap;gap:6px}
+.scen button{font:inherit;font-size:.84rem;padding:5px 10px;border-radius:7px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;text-align:left}
+.scen button:hover{border-color:var(--accent)}
+.small{font-size:.84rem;color:var(--muted);margin:0}
+
+ol.check{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
+ol.check li{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start}
+ol.check input{width:18px;height:18px;margin-top:4px;accent-color:var(--accent)}
+ol.check .t{font-weight:500}
+ol.check .d{display:block;font-size:.85rem;color:var(--muted)}
+ol.check code{font-family:var(--mono);font-size:.82rem;color:var(--accent)}
+
+details.learn{border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+details.learn summary{cursor:pointer;padding:10px 40px 10px 14px;font-weight:500;color:var(--accent);list-style:none;display:block;position:relative}
+details.learn summary::-webkit-details-marker{display:none}
+details.learn summary::after{content:"＋";font-family:var(--mono);position:absolute;right:14px;top:10px}
+details.learn[open] summary::after{content:"－"}
+details.learn .body{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
+details.learn p{margin:0;max-width:66ch}
+.fbox{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.fbox div{background:var(--panel);border-radius:8px;padding:8px 11px;display:flex;flex-direction:column;min-width:0}
+.fbox .name{font-size:.8rem;color:var(--muted)}
+.fbox code{font-family:var(--mono);font-size:.92rem;color:var(--accent);word-break:break-word}
+.pix{display:grid;grid-template-columns:200px 1fr;gap:14px;align-items:center}
+.pix canvas{width:100%;max-width:200px;aspect-ratio:1;border-radius:6px;background:var(--panel)}
+details.learn h3{margin:6px 0 0;font-size:1.02rem;text-wrap:balance}
+details.learn .why{color:var(--muted);font-size:.93rem}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+.f{display:flex;flex-direction:column;gap:2px;background:var(--panel);border-radius:8px;padding:9px 12px;min-width:0}
+.f .name{font-size:.8rem;color:var(--muted);letter-spacing:.04em}
+.f code{font-family:var(--mono);font-size:.92rem;white-space:pre-wrap;word-break:break-word}
+.f .sub{font-family:var(--mono);font-size:.88rem;color:var(--accent);white-space:pre-wrap;word-break:break-word;font-variant-numeric:tabular-nums}
+.f .sub:empty{display:none}
+.ftab{overflow-x:auto;min-width:0;margin-top:4px}
+table.ft{border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.ft td{padding:3px 6px;text-align:center;white-space:nowrap;vertical-align:top}
+table.ft tr:first-child td{font-size:.86rem;font-weight:500;padding-bottom:5px;border-bottom:1px dashed var(--line)}
+table.ft tr:first-child td .en{display:block;font-size:.74rem}
+table.ft td.o{text-align:left;padding-left:0}
+table.ft td.r,table.ft td.op{font-family:var(--mono);color:var(--muted)}
+table.ft td.v{font-family:var(--mono);color:var(--accent);font-size:.92rem;padding-top:6px}
+table.ft td.res{text-align:left;font-weight:600}
+table.ft+table.ft{margin-top:12px}
+
+.fovfig{overflow-x:auto;min-width:0}
+.fovfig svg{min-width:540px;width:100%;height:auto;display:block}
+.sv-frame{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.sv-grid{stroke:var(--grid);stroke-width:1}
+.sv-hi{fill:var(--cell)}
+.sv-dim{stroke:var(--accent);stroke-width:1.6;fill:none}
+.sv-link{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:5 4;fill:none}
+.sv-zoom{fill:var(--panel);stroke:var(--ink);stroke-width:2}
+.sv-t{fill:var(--ink);font:500 17px var(--sans)}
+.sv-n{fill:var(--accent);font:600 17px var(--mono)}
+.sv-lens{fill:var(--info-soft);stroke:var(--info);stroke-width:2}
+.sv-ray{stroke:var(--accent);stroke-width:2;fill:none}
+.sv-sensor{stroke:var(--info);stroke-width:6;stroke-linecap:round}
+.sv-obj{stroke:var(--ink);stroke-width:5;stroke-linecap:round}
+.sv-obj.acc{stroke:var(--accent)}
+.sv-dot{fill:var(--accent)}
+.sv-tri1{fill:var(--accent-soft)}
+.sv-tri2{fill:var(--info-soft)}
+.sv-px{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.sv-px.hi{fill:var(--cell)}
+ol.steps,ul.steps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:6px;max-width:68ch}
+.sv-circ{fill:var(--accent-soft);stroke:var(--accent);stroke-width:2}
+.sv-chipbg{fill:var(--bad)}
+.sv-chip{fill:none;stroke:var(--info);stroke-width:3}
+.sv-photo{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}
+.sv-part{fill:var(--muted)}
+.sv-lensbody{fill:var(--info-soft);stroke:var(--info);stroke-width:2}
+.sv-zbad{fill:var(--bad-soft)}
+.sv-zgood{fill:var(--good-soft)}
+.sv-axis{stroke:var(--muted);stroke-width:1.5}
+.sv-ok,.sv-good{fill:var(--good);font:600 17px var(--sans)}
+.sv-ng,.sv-bad{fill:var(--bad);font:600 17px var(--sans)}
+.sv-plate{fill:var(--panel);stroke:var(--ink);stroke-width:1.5}
+.sv-frame2{fill:var(--ink)}
+.sv-mark{fill:var(--panel)}
+.sv-bdot{fill:var(--ink)}
+.sv-cross{stroke:var(--accent);stroke-width:2}
+.sv-stage{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}
+.sv-ghost{fill:none;stroke:var(--muted);stroke-width:1.5;stroke-dasharray:5 4}
+.sv-plate2{fill:var(--ink)}
+.sv-ring{fill:var(--soft);stroke:var(--ink);stroke-width:1.5}
+.sv-knurl line{stroke:var(--muted);stroke-width:1.2}
+.sv-screw{fill:var(--muted)}
+.sv-turn{fill:none;stroke:var(--accent);stroke-width:2.5}
+.sv-white{fill:#fff;stroke:var(--line);stroke-width:1}
+.sv-blackdot{fill:#111}
+.sv-hd{fill:var(--ink)}
+.sv-hb{fill:var(--accent)}
+.sv-hframe{fill:none;stroke:var(--line);stroke-width:1.5}
+.dof{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.dofHead{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.dofRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.dofRow>div{min-width:0}
+.dofRow svg{width:100%;height:auto;display:block}
+.dofCtl{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:6px 12px;align-items:center}
+.dofCtl label{font-size:.88rem}
+.dofCtl label b{font-family:var(--mono);color:var(--accent);font-weight:600}
+.dofCtl input[type=range]{width:100%;accent-color:var(--accent)}
+.dofCap{background:var(--info-soft);color:var(--info);border-radius:8px;padding:9px 12px;font-size:.92rem;min-height:3.2em}
+.sv-dofband{fill:var(--good-soft);stroke:var(--good);stroke-width:1;stroke-dasharray:4 3}
+.sv-cone{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.5;opacity:.9}
+.sv-blade{fill:var(--ink)}
+.sv-prod{stroke:var(--muted);stroke-width:4;stroke-linecap:round}
+.sv-prod.main{stroke:var(--ink);stroke-width:6}
+.sv-curve{fill:none;stroke:var(--accent);stroke-width:2.5}
+@media (max-width:560px){.dofRow{grid-template-columns:1fr}.dofCtl{grid-template-columns:1fr}}
+.sv-s{fill:var(--muted);font:400 14px var(--sans)}
+
+.nav{display:flex;justify-content:space-between;gap:10px}
+.btn{font:inherit;font-weight:500;padding:9px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:var(--panel);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn[disabled]{visibility:hidden}
+pre.sheet{margin:0;font-family:var(--mono);font-size:.86rem;background:var(--soft);border-radius:8px;padding:14px;overflow-x:auto;white-space:pre;font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#conflicts{display:flex;flex-direction:column;gap:6px}
+#conflicts:empty{display:none}
+
+@media (max-width:560px){
+  .fld{grid-template-columns:1fr}
+  .pix{grid-template-columns:1fr}
+  .pix canvas{margin:0 auto;display:block}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="gut"><div class="inner">
+  <h1>視覺解析度與校正 SOP</h1>
+  <p>知道的就填，不知道就留空，系統會用其他數字反推。藍色欄位是自動算的。</p>
+</div></header>
+
+<div class="bar gut"><div class="inner">
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs" role="tablist" id="tabs"></div>
+</div></div>
+
+<main class="gut"><div class="inner">
+  <div id="conflicts"></div>
+
+  <!-- 1 需求 -->
+  <section class="card" data-step="0" data-name="需求">
+    <h2>要抓多小的瑕疵<span class="en">（Defect）</span>？</h2>
+    <p class="lead">先問客戶或品保。問不到就留空，填完相機<span class="en">（Camera）</span>和視野<span class="en">（FOV, Field of View）</span>後系統會算出「這組設定能抓多小」。</p>
+    <div>
+      <p class="small" style="margin-bottom:6px">不確定從哪裡開始？點一個情境，會幫你清空不知道的欄位：</p>
+      <div class="scen" id="scen"></div>
+    </div>
+    <div class="form" data-fields="d,k"></div>
+    <div class="verdict" id="vMain1"></div>
+    <details class="learn"><summary>看教學：解析度<span class="en">（Resolution）</span>是什麼、為什麼要佔 3～4 格</summary><div class="body">
+      <p class="why">這是整個設計的起點。問客戶或品保：「多小的刮傷、缺口要被抓出來？」</p>
+      <h3>一張照片長這樣：120 mm 被切成 2400 格</h3>
+      <p>相機<span class="en">（Camera）</span>的感光晶片<span class="en">（Sensor）</span>上排著固定數量的小格子（像素<span class="en">（Pixel）</span>）。2400 × 2000 的相機，就是橫的一排有 2400 格、直的一排有 2000 格。鏡頭<span class="en">（Lens）</span>把產品上一塊範圍投影到這些格子上：橫的拍到 120 mm，畫面比例跟晶片一樣是 2400 : 2000，所以直的就拍到 100 mm。</p>
+      <div class="fovfig" id="figStatic"></div>
+      <div class="fbox">
+        <div><span class="name">上邊、下邊（橫向）一樣長</span><code>120 mm ÷ 2400 格 = 0.05 mm/格</code></div>
+        <div><span class="name">左邊、右邊（直向）一樣長</span><code>100 mm ÷ 2000 格 = 0.05 mm/格</code></div>
+        <div><span class="name">所以每一格是</span><code>0.05 mm × 0.05 mm 的小正方形</code></div>
+      </div>
+      <p class="note">長方形上下兩邊一樣長、左右兩邊一樣長，所以只要橫的、直的各算一次。兩個方向算出來一樣，代表每一格是正方形，工業相機幾乎都是這樣。這個「0.05 mm/格」就叫解析度。</p>
+      <h3>先搞懂「解析度」在說什麼</h3>
+      <div class="pix">
+        <canvas id="grid" width="400" height="400" aria-label="瑕疵在像素格子上的大小示意"></canvas>
+        <div>
+          <p>相機拍出來的圖是一格一格的小方格（像素）。<b>解析度 = 一格代表實際幾 mm</b>。對照上圖，視野<span class="en">（FOV, Field of View）</span> 120 mm 被切成 2400 格，所以一格是 120 ÷ 2400 = 0.05 mm。</p>
+          <p>為什麼瑕疵<span class="en">（Defect）</span>要佔 3～4 格？只佔 1 格時，瑕疵可能剛好跨在兩格中間，被「平均」成淡淡的灰，跟雜訊<span class="en">（Noise）</span>、灰塵分不出來。佔 3～4 格，中間至少有一兩格是「完整的瑕疵顏色」，程式才判斷得穩。</p>
+          <p>所以 0.05 mm/格 × 4 格 = <b>最小只抓得到 0.2 mm</b> 的瑕疵。比 0.2 mm 更小的，這台相機看不清楚。</p>
+          <p class="note" id="gridCap"></p>
+        </div>
+      </div>
+      <div class="f"><span class="name">需要的解析度</span><div class="ftab" id="L1"></div></div>
+      <p class="note">意思：要讓 0.2 mm 的瑕疵佔 4 格，每格就不能大於 0.05 mm。</p>
+    </div></details>
+  </section>
+
+  <!-- 2 視野 -->
+  <section class="card" data-step="1" data-name="視野" hidden>
+    <h2>相機<span class="en">（Camera）</span>要拍多寬？</h2>
+    <p class="lead">視野<span class="en">（FOV, Field of View）</span>是相機一張照片拍到的實際寬度，要比產品大一點。</p>
+    <div class="form" data-fields="w,m,fov"></div>
+    <div class="verdict" id="vFov"></div>
+    <details class="learn"><summary>看教學：視野<span class="en">（FOV, Field of View）</span>和餘量</summary><div class="body">
+      <p class="why">視野 = 相機<span class="en">（Camera）</span>一張照片拍到的實際寬度。要比產品大一點，因為產品放上來位置會偏。</p>
+      <div class="f"><span class="name">視野寬</span><div class="ftab" id="L2a"></div></div><div class="f"><span class="name">相機至少要幾個像素</span><div class="ftab" id="L2b"></div></div>
+      <h3>反過來算：視野最大能多大<span class="en">（Max FOV）</span></h3>
+      <p class="why">相機已經選好、瑕疵要求也定了，視野就不能無限放大。視野越大，每一格代表的 mm 越多（解析度變粗），瑕疵就抓不到了。</p>
+      <div class="f"><span class="name">每格最多能多粗（需要的解析度）</span><div class="ftab" id="L2c"></div></div>
+      <div class="f"><span class="name">視野最大</span><div class="ftab" id="L2d"></div></div>
+      <div class="f"><span class="name">產品最大可以多寬</span><div class="ftab" id="L2e"></div></div>
+      <p class="note" id="L2n">意思：照範例，0.2 mm 的瑕疵要佔 4 格，每格最粗 0.05 mm；相機橫向 2448 格，所以視野最大 0.05 × 2448 = 122.4 mm，扣掉 20% 餘量，產品最寬只能 102 mm。</p>
+    </div></details>
+  </section>
+
+  <!-- 3 相機 -->
+  <section class="card" data-step="2" data-name="相機" hidden>
+    <h2>這台相機<span class="en">（Camera）</span>夠不夠？</h2>
+    <p class="lead">規格表寫「2448 × 2048」，前面是橫向像素<span class="en">（Pixel）</span>、後面是直向像素。還沒選相機就留空，系統會算出至少要多少像素。</p>
+    <div class="form">
+      <div class="fld wide"><div class="lb"><label for="cam">常見相機</label><span class="small">選了會自動填下面三格</span></div>
+        <div class="in"><select id="cam">
+          <option value="">自己填</option>
+          <option value="1280,1024,4.8">130 萬 · 1280×1024 · 4.8 µm</option>
+          <option value="1920,1200,5.86">230 萬 · 1920×1200 · 5.86 µm</option>
+          <option value="2448,2048,3.45">500 萬 · 2448×2048 · 3.45 µm</option>
+          <option value="4096,3000,3.45">1200 萬 · 4096×3000 · 3.45 µm</option>
+          <option value="5472,3648,2.4">2000 萬 · 5472×3648 · 2.4 µm</option>
+        </select></div></div>
+    </div>
+    <div class="form" data-fields="px,py,ps,res,fovY"></div>
+    <div class="verdict" id="vMain3"></div>
+    <details class="learn" id="learnFov"><summary>看教學：這台相機<span class="en">（Camera）</span>夠不夠（看圖）</summary><div class="body">
+      <p class="why">相機規格表上寫的「解析度<span class="en">（Resolution）</span> 2448 × 2048」，前面那個數字就是橫向像素<span class="en">（Pixel）</span>。</p>
+      <h3>橫向像素<span class="en">（Horizontal Pixels）</span>為什麼是 2448？</h3>
+      <p>2448 不是算出來的，是範例那台相機的規格：感光晶片<span class="en">（Sensor）</span>橫的一排有 2448 格。</p>
+      <div class="fbox">
+        <div><span class="name">步驟 2 算的「至少需要」</span><code>120 mm ÷ 0.05 mm/px = 2400 px</code></div>
+        <div><span class="name">市面上沒有剛好 2400 的，挑最接近又比它大的</span><code>500 萬像素：2448 × 2048</code></div>
+        <div><span class="name">為什麼叫 500 萬</span><code>2448 × 2048 ≈ 501 萬格</code></div>
+      </div>
+      <p>這種不整齊的數字是晶片廠設計晶片時就固定好的，不是湊整數。每款晶片的格數寫在相機規格表的「解析度<span class="en">（Resolution）</span>」欄，上面「常見相機」選單裡的 1280×1024、1920×1200、4096×3000 都是這樣來的。</p>
+      <div class="fbox">
+        <div><span class="name">換成 2448 後，每格</span><code>120 mm ÷ 2448 px = 0.049 mm/px</code></div>
+        <div><span class="name">能抓的最小瑕疵<span class="en">（Defect）</span></span><code>0.049 mm/px × 4 px = 0.196 mm</code></div>
+        <div><span class="name">判斷</span><code>0.196 mm ≤ 0.2 mm → 夠用</code></div>
+      </div>
+      <p class="note">意思：先算出「至少要 2400」，再去規格表找一台比 2400 大的相機；像素比需要的多一點，每格就更細，抓得更穩。</p>
+      <div class="f"><span class="name">實際解析度</span><div class="ftab" id="L3a"></div></div><div class="f"><span class="name">最小可抓瑕疵</span><div class="ftab" id="L3b"></div></div><div class="f"><span class="name">直向能拍多長</span><div class="ftab" id="L3c"></div></div>
+      <div class="fovfig" id="figLive"></div>
+      <p class="note">上圖是用你填的數字畫的：這台相機實際拍到的範圍和每一格的大小。</p>
+    </div></details>
+  </section>
+
+  <!-- 4 鏡頭 -->
+  <section class="card" data-step="3" data-name="鏡頭" hidden>
+    <h2>鏡頭<span class="en">（Lens）</span>焦距<span class="en">（Focal Length）</span>多少？</h2>
+    <p class="lead">知道工作距離<span class="en">（WD, Working Distance）</span>就算焦距；已經有鏡頭就填焦距，系統算出要擺多遠，或這顆鏡頭拍到多寬。</p>
+    <div class="form" data-fields="wd,f,sensor"></div>
+    <div class="verdict" id="vLens"></div>
+    <details class="learn"><summary>看教學（有圖）：焦距<span class="en">（Focal Length）</span>是什麼、怎麼算</summary><div class="body">
+      <p class="why">工作距離<span class="en">（Working Distance）</span>= 鏡頭前端到產品的距離，看機台能留多少空間。焦距越小拍越廣，越大拍越窄。下面從最基本的開始講。</p>
+
+      <h3>1. 焦距是什麼？</h3>
+      <p>鏡頭<span class="en">（Lens）</span>就像一個放大鏡。從很遠的地方來的光（例如太陽光）是平行的，穿過鏡頭後會集中到一個點，叫焦點<span class="en">（Focal Point）</span>。<b>這個點到鏡頭中心的距離，就叫焦距</b>。</p>
+      <div class="fovfig"><svg viewBox="0 0 720 260" role="img" aria-label="平行光穿過鏡頭聚到焦點，焦點到鏡頭中心的距離是焦距">
+        <line class="sv-ray" x1="40" y1="80" x2="330" y2="80"/><line class="sv-ray" x1="330" y1="80" x2="560" y2="130"/>
+        <line class="sv-ray" x1="40" y1="130" x2="560" y2="130"/>
+        <line class="sv-ray" x1="40" y1="180" x2="330" y2="180"/><line class="sv-ray" x1="330" y1="180" x2="560" y2="130"/>
+        <ellipse class="sv-lens" cx="330" cy="130" rx="16" ry="82"/>
+        <line class="sv-sensor" x1="560" y1="80" x2="560" y2="180"/>
+        <circle class="sv-dot" cx="560" cy="130" r="5"/>
+        <text class="sv-t" x="40" y="62">遠方來的光（平行光）</text>
+        <text class="sv-t" x="330" y="36" text-anchor="middle">鏡頭（Lens）</text>
+        <text class="sv-t" x="575" y="72">感光晶片</text><text class="sv-s" x="575" y="92">（Sensor）</text>
+        <text class="sv-s" x="575" y="136">← 焦點</text>
+        <line class="sv-dim" x1="330" y1="222" x2="560" y2="222"/><line class="sv-dim" x1="330" y1="214" x2="330" y2="230"/><line class="sv-dim" x1="560" y1="214" x2="560" y2="230"/>
+        <text class="sv-t" x="445" y="250" text-anchor="middle">焦距 f（Focal Length），例如 25 mm</text>
+      </svg></div>
+      <p class="note">焦距不用自己量，鏡頭上就印著「16mm」「25mm」。我們要算的是：該買幾 mm 的鏡頭。</p>
+
+      <h3>2. 晶片寬是怎麼來的？</h3>
+      <p>相機裡接收影像的是感光晶片<span class="en">（Sensor）</span>。晶片上排滿像素格子<span class="en">（Pixel）</span>，每一格都有固定大小，叫像素尺寸<span class="en">（Pixel Size）</span>，單位是 µm（微米，1 µm = 0.001 mm）。<b>橫的一排有幾格 × 每格多寬 = 晶片寬</b>。</p>
+      <div class="fovfig"><svg viewBox="0 0 720 170" role="img" aria-label="2448 個 3.45 微米的格子排成一排，總寬 8.45 毫米">
+        <rect class="sv-px hi" x="40" y="50" width="34" height="34"/>
+        <rect class="sv-px" x="74" y="50" width="34" height="34"/><rect class="sv-px" x="108" y="50" width="34" height="34"/><rect class="sv-px" x="142" y="50" width="34" height="34"/>
+        <rect class="sv-px" x="176" y="50" width="34" height="34"/><rect class="sv-px" x="210" y="50" width="34" height="34"/><rect class="sv-px" x="244" y="50" width="34" height="34"/>
+        <text class="sv-t" x="330" y="74" text-anchor="middle">⋯⋯ 中間還有很多格 ⋯⋯</text>
+        <rect class="sv-px" x="416" y="50" width="34" height="34"/><rect class="sv-px" x="450" y="50" width="34" height="34"/><rect class="sv-px" x="484" y="50" width="34" height="34"/>
+        <text class="sv-s" x="57" y="38" text-anchor="middle">1 格 = 3.45 µm</text>
+        <text class="sv-s" x="501" y="38" text-anchor="middle">第 2448 格</text>
+        <line class="sv-dim" x1="40" y1="104" x2="518" y2="104"/><line class="sv-dim" x1="40" y1="96" x2="40" y2="112"/><line class="sv-dim" x1="518" y1="96" x2="518" y2="112"/>
+        <text class="sv-t" x="279" y="134" text-anchor="middle">晶片寬 = 2448 格 × 3.45 µm = 8445.6 µm ≈ <tspan class="sv-n">8.45 mm</tspan></text>
+        <text class="sv-s" x="279" y="158" text-anchor="middle">（µm 換成 mm 要 ÷ 1000，所以公式裡有「÷ 1000」）</text>
+      </svg></div>
+
+      <h3>3. 相機看出去，是兩個三角形</h3>
+      <p>從產品的兩端各拉一條線，穿過鏡頭中心，打到晶片上。這樣會畫出兩個三角形：左邊大的是產品這一側，右邊小的是晶片這一側。影像打到晶片上是上下顛倒的，這是正常的。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 380" role="img" aria-label="產品視野、工作距離形成大三角形，晶片寬、焦距形成小三角形">
+        <polygon class="sv-tri1" points="60,40 60,300 520,170"/>
+        <polygon class="sv-tri2" points="520,170 640,136 640,204"/>
+        <line class="sv-ray" x1="60" y1="40" x2="640" y2="204"/>
+        <line class="sv-ray" x1="60" y1="300" x2="640" y2="136"/>
+        <line class="sv-obj" x1="60" y1="40" x2="60" y2="300"/>
+        <ellipse class="sv-lens" cx="520" cy="170" rx="12" ry="70"/>
+        <line class="sv-sensor" x1="640" y1="136" x2="640" y2="204"/>
+        <text class="sv-t" x="72" y="28">產品（視野 FOV）</text>
+        <text class="sv-n" transform="rotate(-90 40 170)" x="40" y="170" text-anchor="middle">視野 120 mm</text>
+        <text class="sv-t" x="520" y="88" text-anchor="middle">鏡頭</text>
+        <text class="sv-t" x="652" y="160">晶片寬</text><text class="sv-n" x="652" y="186">8.45 mm</text>
+        <text class="sv-s" x="250" y="176" text-anchor="middle">大三角形</text>
+        <text class="sv-s" x="590" y="242" text-anchor="middle">小三角形</text>
+        <line class="sv-dim" x1="60" y1="328" x2="520" y2="328"/><line class="sv-dim" x1="60" y1="320" x2="60" y2="336"/><line class="sv-dim" x1="520" y1="320" x2="520" y2="336"/>
+        <text class="sv-t" x="290" y="358" text-anchor="middle">工作距離 WD = <tspan class="sv-n">300 mm</tspan></text>
+        <line class="sv-dim" x1="520" y1="328" x2="640" y2="328"/><line class="sv-dim" x1="640" y1="320" x2="640" y2="336"/>
+        <text class="sv-t" x="580" y="358" text-anchor="middle">焦距 f = <tspan class="sv-n">？</tspan></text>
+      </svg></div>
+      <p class="note">示意圖，比例沒有照實際畫（實際上焦距比工作距離小很多）。</p>
+      <p>兩個三角形的尖角都在鏡頭中心，形狀一模一樣，只是一大一小，數學上叫相似三角形<span class="en">（Similar Triangles）</span>。形狀一樣，「寬 ÷ 長」的比例就一樣：</p>
+      <div class="fbox">
+        <div><span class="name">大三角形：寬 ÷ 長</span><code>視野 ÷ 工作距離
+= 120 mm ÷ 300 mm = 0.4</code></div>
+        <div><span class="name">小三角形：寬 ÷ 長</span><code>晶片寬 ÷ 焦距
+= 8.45 mm ÷ f</code></div>
+        <div><span class="name">兩個比例要一樣</span><code>8.45 ÷ f = 0.4
+f = 8.45 ÷ 0.4 = 21.1 mm</code></div>
+      </div>
+      <p>把上面整理成一條公式：<b>焦距 = 晶片寬 × 工作距離 ÷ 視野</b>。知道其中三個，就能算第四個。</p>
+
+      <h3>4. 焦距短、焦距長，差在哪？</h3>
+      <p>相機擺在同一個位置（工作距離都是 300 mm），晶片也一樣，只換鏡頭：</p>
+      <div class="fovfig"><svg viewBox="0 0 780 360" role="img" aria-label="12 毫米鏡頭拍到約 211 毫米，25 毫米鏡頭拍到約 101 毫米">
+        <polygon class="sv-tri1" points="20,60 20,290 250,175"/>
+        <line class="sv-ray" x1="20" y1="60" x2="290" y2="195"/><line class="sv-ray" x1="20" y1="290" x2="290" y2="155"/>
+        <line class="sv-obj acc" x1="20" y1="60" x2="20" y2="290"/>
+        <ellipse class="sv-lens" cx="250" cy="175" rx="9" ry="46"/>
+        <line class="sv-sensor" x1="290" y1="155" x2="290" y2="195"/>
+        <text class="sv-t" x="190" y="30" text-anchor="middle">12 mm 鏡頭（焦距短）</text>
+        <text class="sv-t" x="190" y="322" text-anchor="middle">拍到約 <tspan class="sv-n">211 mm</tspan>：看得廣</text>
+        <text class="sv-s" x="190" y="346" text-anchor="middle">東西看起來小，每格比較粗</text>
+
+        <polygon class="sv-tri1" points="410,120 410,230 640,175"/>
+        <line class="sv-ray" x1="410" y1="120" x2="724" y2="195"/><line class="sv-ray" x1="410" y1="230" x2="724" y2="155"/>
+        <line class="sv-obj acc" x1="410" y1="120" x2="410" y2="230"/>
+        <ellipse class="sv-lens" cx="640" cy="175" rx="9" ry="46"/>
+        <line class="sv-sensor" x1="724" y1="155" x2="724" y2="195"/>
+        <text class="sv-t" x="580" y="30" text-anchor="middle">25 mm 鏡頭（焦距長）</text>
+        <text class="sv-t" x="580" y="322" text-anchor="middle">拍到約 <tspan class="sv-n">101 mm</tspan>：看得窄</text>
+        <text class="sv-s" x="580" y="346" text-anchor="middle">東西看起來大，每格比較細</text>
+      </svg></div>
+      <p>就像手機相機的「0.5×」和「2×」：焦距短是廣角，一次拍很多但細節小；焦距長是望遠，拍的範圍小但細節清楚。算法：8.45 × 300 ÷ 12 ≈ 211 mm、8.45 × 300 ÷ 25 ≈ 101 mm。</p>
+
+      <h3>5. 一步一步算（範例）</h3>
+      <ol class="steps">
+        <li><b>算晶片寬</b>：2448 px × 3.45 µm ÷ 1000 = 8.45 mm</li>
+        <li><b>量工作距離</b>：機台能留 300 mm（鏡頭前端到產品）</li>
+        <li><b>拿視野</b>：步驟 2 算的 120 mm</li>
+        <li><b>算焦距</b>：8.45 × 300 ÷ 120 = 21.1 mm</li>
+        <li><b>換成買得到的</b>：市售常見只有 8、12、16、25、35、50 mm，沒有 21.1。挑最接近的兩顆：
+          <br>・25 mm：焦距比較長，視野會變小，鏡頭要往後退到 25 × 120 ÷ 8.45 ≈ 355 mm 才剛好拍到 120 mm。
+          <br>・16 mm：焦距比較短，視野會變大，鏡頭要往前靠到 16 × 120 ÷ 8.45 ≈ 227 mm。</li>
+        <li><b>決定</b>：通常選 25 mm 往後退；機台空間不夠退，才選 16 mm 往前靠。<br>不要買 16 mm 又停在 300 mm：那樣視野會變 8.45 × 300 ÷ 16 ≈ 158 mm，每格變粗，瑕疵可能抓不到。</li>
+        <li><b>裝好後確認</b>：用步驟 5 的校正板量真的比例。</li>
+      </ol>
+
+      <h3>6. 靶面是什麼？鏡頭要蓋得住晶片</h3>
+      <p>鏡頭投影出來的影像其實是<b>一個圓形</b>，叫成像圈<span class="en">（Image Circle）</span>。晶片是長方形，要<b>整塊放在這個圓裡面</b>，才拍得到完整的畫面。</p>
+      <p>鏡頭能投出多大的圓，寫在鏡頭規格的「靶面<span class="en">（Lens Format）</span>」，例如 2/3"。相機規格也會寫晶片大小<span class="en">（Sensor Size / Optical Format）</span>，例如 2/3"。兩個對照一下就知道合不合。</p>
+      <div class="fovfig"><svg viewBox="0 0 780 300" role="img" aria-label="左：2/3 吋鏡頭的圓蓋住整塊晶片，照片完整。右：1/2 吋鏡頭的圓太小，晶片四角在圓外，照片四角變黑">
+        <defs>
+          <radialGradient id="vgDark" gradientUnits="userSpaceOnUse" cx="671" cy="150" r="62">
+            <stop offset="0.82" stop-color="#000" stop-opacity="0"/>
+            <stop offset="1" stop-color="#000" stop-opacity="0.95"/>
+          </radialGradient>
+        </defs>
+        <text class="sv-t" x="190" y="26" text-anchor="middle">2/3" 鏡頭 ＋ 2/3" 相機 → <tspan class="sv-ok">OK</tspan></text>
+        <rect class="sv-chipbg" x="41" y="100.5" width="118" height="99"/>
+        <circle class="sv-circ" cx="100" cy="150" r="80"/>
+        <rect class="sv-chip" x="41" y="100.5" width="118" height="99"/>
+        <text class="sv-s" x="100" y="62" text-anchor="middle">成像圈（圓）</text>
+        <text class="sv-s" x="100" y="155" text-anchor="middle">晶片</text>
+        <text class="sv-t" x="196" y="156" text-anchor="middle">→</text>
+        <rect class="sv-photo" x="222" y="100.5" width="118" height="99"/>
+        <rect class="sv-part" x="255" y="130" width="52" height="40" rx="6"/>
+        <text class="sv-s" x="100" y="256" text-anchor="middle">圓蓋住整塊晶片</text>
+        <text class="sv-s" x="281" y="256" text-anchor="middle">拍出來：完整</text>
+
+        <text class="sv-t" x="580" y="26" text-anchor="middle">1/2" 鏡頭 ＋ 2/3" 相機 → <tspan class="sv-ng">暗角</tspan></text>
+        <rect class="sv-chipbg" x="431" y="100.5" width="118" height="99"/>
+        <circle class="sv-circ" cx="490" cy="150" r="56"/>
+        <rect class="sv-chip" x="431" y="100.5" width="118" height="99"/>
+        <text class="sv-s" x="490" y="62" text-anchor="middle">成像圈比較小</text>
+        <text class="sv-s" x="490" y="155" text-anchor="middle">晶片</text>
+        <text class="sv-t" x="586" y="156" text-anchor="middle">→</text>
+        <rect class="sv-photo" x="612" y="100.5" width="118" height="99"/>
+        <rect class="sv-part" x="645" y="130" width="52" height="40" rx="6"/>
+        <rect x="612" y="100.5" width="118" height="99" fill="url(#vgDark)"/>
+        <text class="sv-s" x="490" y="256" text-anchor="middle">紅色四角在圓外面</text>
+        <text class="sv-s" x="671" y="256" text-anchor="middle">拍出來：四角變黑</text>
+        <text class="sv-s" x="671" y="278" text-anchor="middle">叫暗角（Vignetting）</text>
+      </svg></div>
+      <p>2/3"、1" 這些只是尺寸的代號，不是真的英吋長度。看晶片對角線比較準：晶片寬 × 高用畢氏定理算對角線，範例 2448 × 2048、3.45 µm 的晶片是 8.45 mm × 7.07 mm，對角線 √(8.45² + 7.07²) ≈ 11 mm，就是 2/3"。</p>
+      <div class="tablewrap"><table class="vocab">
+        <thead><tr><th>代號</th><th>晶片對角線約</th><th>上面「常見相機」選單裡的哪台</th></tr></thead>
+        <tbody>
+          <tr><td>1/2"</td><td>8 mm</td><td>130 萬 · 1280×1024 · 4.8 µm</td></tr>
+          <tr><td>2/3"</td><td>11 mm</td><td>500 萬 · 2448×2048 · 3.45 µm（範例）</td></tr>
+          <tr><td>1/1.2"</td><td>13 mm</td><td>230 萬 · 1920×1200 · 5.86 µm</td></tr>
+          <tr><td>1"</td><td>16 mm</td><td>2000 萬 · 5472×3648 · 2.4 µm</td></tr>
+          <tr><td>1.1"</td><td>17.5 mm</td><td>1200 萬 · 4096×3000 · 3.45 µm</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">口訣：<b>鏡頭的靶面 ≥ 相機的晶片</b>。鏡頭比較大沒關係（1" 鏡頭裝 2/3" 相機可以），比較小就會暗角。</p>
+
+      <h3>7. 最近對焦距離：鏡頭不能貼太近</h3>
+      <p>每顆鏡頭都有一個「最近能對焦的距離」，叫 MOD<span class="en">（Minimum Object Distance）</span>，寫在鏡頭規格表。產品比這個距離還靠近鏡頭，不管怎麼轉對焦環<span class="en">（Focus Ring）</span>都是模糊的。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 280" role="img" aria-label="距離鏡頭 0 到 200 毫米是對不到焦的區域，200 毫米以外可以對焦；擺 180 毫米模糊，擺 355 毫米清楚">
+        <defs><filter id="fBlur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs>
+        <rect class="sv-zbad" x="150" y="50" width="280" height="150"/>
+        <rect class="sv-zgood" x="430" y="50" width="290" height="150"/>
+        <line class="sv-link" x1="430" y1="40" x2="430" y2="210"/>
+        <text class="sv-bad" x="290" y="74" text-anchor="middle">太近：對不到焦</text>
+        <text class="sv-good" x="575" y="74" text-anchor="middle">可以對焦</text>
+        <text class="sv-t" x="430" y="30" text-anchor="middle">最近對焦距離 MOD = 200 mm（範例）</text>
+        <rect class="sv-photo" x="30" y="95" width="80" height="70" rx="6"/>
+        <rect class="sv-lensbody" x="110" y="105" width="40" height="50" rx="3"/>
+        <text class="sv-s" x="90" y="186" text-anchor="middle">相機＋鏡頭</text>
+        <rect class="sv-part" x="395" y="98" width="16" height="64" rx="3" filter="url(#fBlur)"/>
+        <text class="sv-s" x="380" y="186" text-anchor="end">擺 180 mm：</text><text class="sv-bad" x="382" y="186">模糊</text>
+        <rect class="sv-part" x="639" y="98" width="16" height="64" rx="3"/>
+        <text class="sv-s" x="647" y="186" text-anchor="middle">擺 355 mm：清楚</text>
+        <line class="sv-axis" x1="150" y1="232" x2="720" y2="232"/>
+        <line class="sv-axis" x1="150" y1="226" x2="150" y2="238"/><text class="sv-s" x="150" y="256" text-anchor="middle">0</text>
+        <line class="sv-axis" x1="290" y1="226" x2="290" y2="238"/><text class="sv-s" x="290" y="256" text-anchor="middle">100</text>
+        <line class="sv-axis" x1="430" y1="226" x2="430" y2="238"/><text class="sv-s" x="430" y="256" text-anchor="middle">200</text>
+        <line class="sv-axis" x1="570" y1="226" x2="570" y2="238"/><text class="sv-s" x="570" y="256" text-anchor="middle">300</text>
+        <line class="sv-axis" x1="710" y1="226" x2="710" y2="238"/><text class="sv-s" x="710" y="256" text-anchor="middle">400 mm</text>
+        <text class="sv-s" x="435" y="276" text-anchor="middle">距離鏡頭前端（工作距離）</text>
+      </svg></div>
+      <p>所以算出工作距離後，要再確認一次：<b>工作距離 ≥ 鏡頭的 MOD</b>。範例：25 mm 鏡頭要擺 355 mm，假設這顆鏡頭的 MOD 是 200 mm，355 ≥ 200，可以對焦。</p>
+      <p>如果機台只有 180 mm 的空間，比 200 mm 還近，這顆鏡頭就對不到焦。解決方法：</p>
+      <ul class="steps">
+        <li><b>換焦距短一點的鏡頭</b>：12 mm 只要擺 12 × 120 ÷ 8.45 ≈ 170 mm，放得進 180 mm。再查這顆 12 mm 的 MOD 有沒有比 170 mm 小。</li>
+        <li><b>加接圈</b><span class="en">（Extension Tube）</span>：裝在鏡頭和相機中間的金屬環，可以讓鏡頭對得更近，但視野會跟著變小，要重新算。</li>
+        <li><b>改用微距鏡頭</b><span class="en">（Macro Lens）</span>：專門拍近距離小東西的鏡頭。</li>
+      </ul>
+
+      <h3>用你填的數字算</h3>
+      <div class="f"><span class="name">感光晶片寬</span><div class="ftab" id="L4a"></div></div>
+      <div class="f"><span class="name">理想焦距</span><div class="ftab" id="L4b"></div></div>
+      <div class="f"><span class="name">換成市售焦距後，距離要調成</span><div class="ftab" id="L4c"></div></div>
+      <p class="note">這是估算公式，實際會差約 10%，所以下一步一定要用校正板量真的。</p>
+
+      <h3>新手常搞混的地方</h3>
+      <ul class="steps">
+        <li>鏡頭上的「F1.4」「1:2.8」是光圈<span class="en">（Aperture）</span>，管的是亮暗，<b>不是焦距</b>。焦距是「16mm」「25mm」那個數字。</li>
+        <li>工作距離從<b>鏡頭前端</b>量；公式裡的距離其實是從鏡頭「中心」量，所以算出來會差一點，這也是要校正的原因。</li>
+        <li>鏡頭靶面比晶片小 → 四角變黑（暗角）。看上面第 6 段的圖。</li>
+        <li>產品比鏡頭的最近對焦距離還近 → 怎麼轉都模糊。看上面第 7 段的圖。</li>
+      </ul>
+    </div></details>
+  </section>
+
+  <!-- 5 校正 -->
+  <section class="card" data-step="4" data-name="校正" hidden>
+    <h2>校正板<span class="en">（Calibration Plate）</span>：像素<span class="en">（Pixel）</span>換成 mm</h2>
+    <p class="lead">拍一片點距<span class="en">（Pitch）</span>已知的校正板，量圖上幾個像素等於幾 mm，這才是真的比例。</p>
+    <ol class="check">
+      <li><input type="checkbox" id="c5a"><span><label for="c5a" class="t">校正板<span class="en">（Calibration Plate）</span>平放在產品要放的位置、同一個高度</label><span class="d">板子高度和產品不同，比例就會不同。</span></span></li>
+      <li><input type="checkbox" id="c5b"><span><label for="c5b" class="t">對焦<span class="en">（Focus）</span>到最清楚，拍一張</label><span class="d">點的邊緣要銳利，不能糊。什麼叫銳利，看下面「看教學」第 2 段的圖。</span></span></li>
+      <li><input type="checkbox" id="c5c"><span><label for="c5c" class="t">在 HDevelop 量「第一個點中心」到「同一排最後一個點中心」幾個像素</label><span class="d">量越多格越準，單量一格誤差<span class="en">（Error）</span>會被放大。</span></span></li>
+    </ol>
+    <div class="form" data-fields="pitch,gaps,ppx,scale"></div>
+    <div class="verdict" id="vCal"></div>
+    <details class="learn"><summary>看教學（有圖）：校正板<span class="en">（Calibration Plate）</span>是什麼、怎麼量、怎麼換成 mm</summary><div class="body">
+      <p class="why">前面都是紙上算的。裝好相機<span class="en">（Camera）</span>後，拍一片「點和點的距離<span class="en">（點距 Pitch）</span>已知」的校正板<span class="en">（Calibration Plate）</span>，看圖上幾個像素等於幾 mm，這才是真的比例。</p>
+      <h3>1. 校正板是什麼？</h3>
+      <p>校正板<span class="en">（Calibration Plate）</span>是一片玻璃或陶瓷做的板子，上面印著排得整整齊齊的黑色圓點。點和點的距離叫點距<span class="en">（Pitch）</span>，是用精密機器印的，誤差只有幾微米。你可以把它想成<b>一把非常準的尺</b>：尺上的刻度就是這些點。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 340" role="img" aria-label="校正板示意：11 乘 11 個黑點，外面有黑框，一角有三角形方向標記，相鄰兩點距離 2.5 毫米">
+        <rect class="sv-plate" x="40" y="20" width="300" height="300" rx="6"/>
+        <rect class="sv-frame2" x="62" y="42" width="256" height="256"/>
+        <rect class="sv-plate" x="70" y="50" width="240" height="240"/>
+        <polygon class="sv-mark" points="62,42 100,42 62,80"/>
+        <g><circle class="sv-bdot" cx="91.0" cy="71.0" r="6"/><circle class="sv-bdot" cx="91.0" cy="92.2" r="6"/><circle class="sv-bdot" cx="91.0" cy="113.4" r="6"/><circle class="sv-bdot" cx="91.0" cy="134.6" r="6"/><circle class="sv-bdot" cx="91.0" cy="155.8" r="6"/><circle class="sv-bdot" cx="91.0" cy="177.0" r="6"/><circle class="sv-bdot" cx="91.0" cy="198.2" r="6"/><circle class="sv-bdot" cx="91.0" cy="219.4" r="6"/><circle class="sv-bdot" cx="91.0" cy="240.6" r="6"/><circle class="sv-bdot" cx="91.0" cy="261.8" r="6"/><circle class="sv-bdot" cx="91.0" cy="283.0" r="6"/><circle class="sv-bdot" cx="112.2" cy="71.0" r="6"/><circle class="sv-bdot" cx="112.2" cy="92.2" r="6"/><circle class="sv-bdot" cx="112.2" cy="113.4" r="6"/><circle class="sv-bdot" cx="112.2" cy="134.6" r="6"/><circle class="sv-bdot" cx="112.2" cy="155.8" r="6"/><circle class="sv-bdot" cx="112.2" cy="177.0" r="6"/><circle class="sv-bdot" cx="112.2" cy="198.2" r="6"/><circle class="sv-bdot" cx="112.2" cy="219.4" r="6"/><circle class="sv-bdot" cx="112.2" cy="240.6" r="6"/><circle class="sv-bdot" cx="112.2" cy="261.8" r="6"/><circle class="sv-bdot" cx="112.2" cy="283.0" r="6"/><circle class="sv-bdot" cx="133.4" cy="71.0" r="6"/><circle class="sv-bdot" cx="133.4" cy="92.2" r="6"/><circle class="sv-bdot" cx="133.4" cy="113.4" r="6"/><circle class="sv-bdot" cx="133.4" cy="134.6" r="6"/><circle class="sv-bdot" cx="133.4" cy="155.8" r="6"/><circle class="sv-bdot" cx="133.4" cy="177.0" r="6"/><circle class="sv-bdot" cx="133.4" cy="198.2" r="6"/><circle class="sv-bdot" cx="133.4" cy="219.4" r="6"/><circle class="sv-bdot" cx="133.4" cy="240.6" r="6"/><circle class="sv-bdot" cx="133.4" cy="261.8" r="6"/><circle class="sv-bdot" cx="133.4" cy="283.0" r="6"/><circle class="sv-bdot" cx="154.6" cy="71.0" r="6"/><circle class="sv-bdot" cx="154.6" cy="92.2" r="6"/><circle class="sv-bdot" cx="154.6" cy="113.4" r="6"/><circle class="sv-bdot" cx="154.6" cy="134.6" r="6"/><circle class="sv-bdot" cx="154.6" cy="155.8" r="6"/><circle class="sv-bdot" cx="154.6" cy="177.0" r="6"/><circle class="sv-bdot" cx="154.6" cy="198.2" r="6"/><circle class="sv-bdot" cx="154.6" cy="219.4" r="6"/><circle class="sv-bdot" cx="154.6" cy="240.6" r="6"/><circle class="sv-bdot" cx="154.6" cy="261.8" r="6"/><circle class="sv-bdot" cx="154.6" cy="283.0" r="6"/><circle class="sv-bdot" cx="175.8" cy="71.0" r="6"/><circle class="sv-bdot" cx="175.8" cy="92.2" r="6"/><circle class="sv-bdot" cx="175.8" cy="113.4" r="6"/><circle class="sv-bdot" cx="175.8" cy="134.6" r="6"/><circle class="sv-bdot" cx="175.8" cy="155.8" r="6"/><circle class="sv-bdot" cx="175.8" cy="177.0" r="6"/><circle class="sv-bdot" cx="175.8" cy="198.2" r="6"/><circle class="sv-bdot" cx="175.8" cy="219.4" r="6"/><circle class="sv-bdot" cx="175.8" cy="240.6" r="6"/><circle class="sv-bdot" cx="175.8" cy="261.8" r="6"/><circle class="sv-bdot" cx="175.8" cy="283.0" r="6"/><circle class="sv-bdot" cx="197.0" cy="71.0" r="6"/><circle class="sv-bdot" cx="197.0" cy="92.2" r="6"/><circle class="sv-bdot" cx="197.0" cy="113.4" r="6"/><circle class="sv-bdot" cx="197.0" cy="134.6" r="6"/><circle class="sv-bdot" cx="197.0" cy="155.8" r="6"/><circle class="sv-bdot" cx="197.0" cy="177.0" r="6"/><circle class="sv-bdot" cx="197.0" cy="198.2" r="6"/><circle class="sv-bdot" cx="197.0" cy="219.4" r="6"/><circle class="sv-bdot" cx="197.0" cy="240.6" r="6"/><circle class="sv-bdot" cx="197.0" cy="261.8" r="6"/><circle class="sv-bdot" cx="197.0" cy="283.0" r="6"/><circle class="sv-bdot" cx="218.2" cy="71.0" r="6"/><circle class="sv-bdot" cx="218.2" cy="92.2" r="6"/><circle class="sv-bdot" cx="218.2" cy="113.4" r="6"/><circle class="sv-bdot" cx="218.2" cy="134.6" r="6"/><circle class="sv-bdot" cx="218.2" cy="155.8" r="6"/><circle class="sv-bdot" cx="218.2" cy="177.0" r="6"/><circle class="sv-bdot" cx="218.2" cy="198.2" r="6"/><circle class="sv-bdot" cx="218.2" cy="219.4" r="6"/><circle class="sv-bdot" cx="218.2" cy="240.6" r="6"/><circle class="sv-bdot" cx="218.2" cy="261.8" r="6"/><circle class="sv-bdot" cx="218.2" cy="283.0" r="6"/><circle class="sv-bdot" cx="239.4" cy="71.0" r="6"/><circle class="sv-bdot" cx="239.4" cy="92.2" r="6"/><circle class="sv-bdot" cx="239.4" cy="113.4" r="6"/><circle class="sv-bdot" cx="239.4" cy="134.6" r="6"/><circle class="sv-bdot" cx="239.4" cy="155.8" r="6"/><circle class="sv-bdot" cx="239.4" cy="177.0" r="6"/><circle class="sv-bdot" cx="239.4" cy="198.2" r="6"/><circle class="sv-bdot" cx="239.4" cy="219.4" r="6"/><circle class="sv-bdot" cx="239.4" cy="240.6" r="6"/><circle class="sv-bdot" cx="239.4" cy="261.8" r="6"/><circle class="sv-bdot" cx="239.4" cy="283.0" r="6"/><circle class="sv-bdot" cx="260.6" cy="71.0" r="6"/><circle class="sv-bdot" cx="260.6" cy="92.2" r="6"/><circle class="sv-bdot" cx="260.6" cy="113.4" r="6"/><circle class="sv-bdot" cx="260.6" cy="134.6" r="6"/><circle class="sv-bdot" cx="260.6" cy="155.8" r="6"/><circle class="sv-bdot" cx="260.6" cy="177.0" r="6"/><circle class="sv-bdot" cx="260.6" cy="198.2" r="6"/><circle class="sv-bdot" cx="260.6" cy="219.4" r="6"/><circle class="sv-bdot" cx="260.6" cy="240.6" r="6"/><circle class="sv-bdot" cx="260.6" cy="261.8" r="6"/><circle class="sv-bdot" cx="260.6" cy="283.0" r="6"/><circle class="sv-bdot" cx="281.8" cy="71.0" r="6"/><circle class="sv-bdot" cx="281.8" cy="92.2" r="6"/><circle class="sv-bdot" cx="281.8" cy="113.4" r="6"/><circle class="sv-bdot" cx="281.8" cy="134.6" r="6"/><circle class="sv-bdot" cx="281.8" cy="155.8" r="6"/><circle class="sv-bdot" cx="281.8" cy="177.0" r="6"/><circle class="sv-bdot" cx="281.8" cy="198.2" r="6"/><circle class="sv-bdot" cx="281.8" cy="219.4" r="6"/><circle class="sv-bdot" cx="281.8" cy="240.6" r="6"/><circle class="sv-bdot" cx="281.8" cy="261.8" r="6"/><circle class="sv-bdot" cx="281.8" cy="283.0" r="6"/><circle class="sv-bdot" cx="303.0" cy="71.0" r="6"/><circle class="sv-bdot" cx="303.0" cy="92.2" r="6"/><circle class="sv-bdot" cx="303.0" cy="113.4" r="6"/><circle class="sv-bdot" cx="303.0" cy="134.6" r="6"/><circle class="sv-bdot" cx="303.0" cy="155.8" r="6"/><circle class="sv-bdot" cx="303.0" cy="177.0" r="6"/><circle class="sv-bdot" cx="303.0" cy="198.2" r="6"/><circle class="sv-bdot" cx="303.0" cy="219.4" r="6"/><circle class="sv-bdot" cx="303.0" cy="240.6" r="6"/><circle class="sv-bdot" cx="303.0" cy="261.8" r="6"/><circle class="sv-bdot" cx="303.0" cy="283.0" r="6"/></g>
+        <line class="sv-dim" x1="91" y1="314" x2="112" y2="314"/>
+        <text class="sv-n" x="102" y="336" text-anchor="middle">2.5</text>
+        <text class="sv-t" x="370" y="60">這就是校正板（範例：11 × 11 個點）</text>
+        <text class="sv-s" x="370" y="96">● 黑色圓點：每個點的中心位置都很準</text>
+        <text class="sv-s" x="370" y="124">● 點距（Pitch）：相鄰兩點中心的距離，</text>
+        <text class="sv-s" x="388" y="146">範例是 2.5 mm，寫在包裝或證書上</text>
+        <text class="sv-s" x="370" y="174">● 黑框：讓程式找到板子在哪裡</text>
+        <text class="sv-s" x="370" y="202">● 一角的三角形：方向標記，</text>
+        <text class="sv-s" x="388" y="224">讓程式知道板子有沒有轉、哪邊是上面</text>
+        <text class="sv-s" x="370" y="262">大小要挑：板子約佔視野的 1/3～1/2，</text>
+        <text class="sv-s" x="388" y="284">太小點太少，太大拍不完整</text>
+        <line class="sv-link" x1="102" y1="304" x2="102" y2="314"/>
+      </svg></div>
+      <p class="note">HALCON 正式校正（步驟 7）用 HALCON 自家的校正板，樣子類似，會附一個描述檔 .cpd 記錄每個點的位置。步驟 5 的簡易量法，用任何點距已知的點陣板都可以。</p>
+
+      <h3>2. 實際怎麼擺？</h3>
+      <p>相機、鏡頭、燈光都先照量產時的樣子裝好、固定好，<b>之後不能再動</b>。然後把校正板放在平常放產品的地方拍一張。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 330" role="img" aria-label="側面圖：相機架在支架上朝下拍，校正板放在產品位置，高度和產品表面一樣">
+        <line class="sv-obj" x1="90" y1="30" x2="90" y2="276"/>
+        <line class="sv-obj" x1="90" y1="62" x2="340" y2="62"/>
+        <rect class="sv-photo" x="340" y="34" width="80" height="62" rx="6"/>
+        <rect class="sv-lensbody" x="356" y="96" width="48" height="42" rx="3"/>
+        <polygon class="sv-tri1" points="380,138 270,258 490,258"/>
+        <line class="sv-link" x1="380" y1="138" x2="270" y2="258"/><line class="sv-link" x1="380" y1="138" x2="490" y2="258"/>
+        <rect class="sv-stage" x="140" y="270" width="480" height="18"/>
+        <rect class="sv-ghost" x="285" y="246" width="190" height="24" rx="3"/>
+        <rect class="sv-plate2" x="295" y="258" width="170" height="12"/>
+        <text class="sv-t" x="440" y="58">相機＋鏡頭（固定不動）</text>
+        <text class="sv-s" x="200" y="306" text-anchor="middle">機台平台</text>
+        <text class="sv-t" x="380" y="318" text-anchor="middle">校正板放在產品位置</text>
+        <line class="sv-dim" x1="560" y1="138" x2="560" y2="258"/><line class="sv-dim" x1="552" y1="138" x2="568" y2="138"/><line class="sv-dim" x1="552" y1="258" x2="568" y2="258"/>
+        <text class="sv-s" x="576" y="190">工作距離</text><text class="sv-s" x="576" y="212">跟拍產品時一樣</text>
+        <text class="sv-s" x="490" y="240">虛線框＝產品平常的位置</text>
+      </svg></div>
+      <ul class="steps">
+        <li><b>高度要一樣</b>：產品如果有厚度（例如 5 mm），板子要墊高 5 mm，讓板子表面和產品表面同一高度。差了高度，比例就不準。</li>
+        <li><b>放平、正對相機</b>：不要斜放。板子盡量放在畫面中間。</li>
+        <li><b>對焦到最清楚</b>：轉鏡頭的對焦環<span class="en">（Focus Ring）</span>，看到點的邊緣銳利為止。看不懂這句，看下面「對焦是什麼」的圖。</li>
+        <li><b>亮度適中</b>：點要黑、底要白，不要過曝反光。怎麼用數字判斷，看下面「亮度怎麼判斷」。</li>
+        <li><b>拍一張存檔</b>，例如 plate.png。</li>
+      </ul>
+      <h3>對焦是什麼？什麼叫「邊緣銳利」？</h3>
+      <p>對焦<span class="en">（Focus）</span>就像戴眼鏡：度數對了看得清楚，不對就模糊。鏡頭上有一圈可以轉的環，叫對焦環<span class="en">（Focus Ring）</span>，轉它就是在調「清不清楚」。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 250" role="img" aria-label="機器視覺鏡頭外觀：相機、光圈環、對焦環、固定螺絲">
+        <rect class="sv-photo" x="40" y="70" width="140" height="110" rx="8"/>
+        <text class="sv-s" x="110" y="130" text-anchor="middle">相機</text>
+        <rect class="sv-lensbody" x="180" y="80" width="420" height="90" rx="4"/>
+        <rect class="sv-ring" x="260" y="74" width="80" height="102" rx="4"/>
+        <rect class="sv-ring" x="420" y="74" width="100" height="102" rx="4"/>
+        <g class="sv-knurl">
+          <line x1="430" y1="78" x2="430" y2="172"/><line x1="440" y1="78" x2="440" y2="172"/><line x1="450" y1="78" x2="450" y2="172"/><line x1="460" y1="78" x2="460" y2="172"/><line x1="470" y1="78" x2="470" y2="172"/><line x1="480" y1="78" x2="480" y2="172"/><line x1="490" y1="78" x2="490" y2="172"/><line x1="500" y1="78" x2="500" y2="172"/><line x1="510" y1="78" x2="510" y2="172"/>
+        </g>
+        <text class="sv-s" x="300" y="130" text-anchor="middle">F1.4…F16</text>
+        <circle class="sv-screw" cx="300" cy="188" r="7"/><circle class="sv-screw" cx="470" cy="188" r="7"/>
+        <ellipse class="sv-lens" cx="600" cy="125" rx="12" ry="45"/>
+        <path class="sv-turn" d="M440 64 Q470 44 500 64"/><polygon class="sv-dot" points="500,64 490,56 494,68"/>
+        <text class="sv-t" x="512" y="44">對焦環（Focus Ring）</text>
+        <text class="sv-s" x="470" y="230" text-anchor="middle">轉它：畫面變清楚 / 變模糊</text>
+        <text class="sv-t" x="300" y="40" text-anchor="middle">光圈環</text><text class="sv-s" x="300" y="62" text-anchor="middle">（Aperture Ring）</text>
+        <text class="sv-s" x="300" y="230" text-anchor="middle">轉它：畫面變亮 / 變暗</text>
+        <text class="sv-s" x="640" y="196">● 固定螺絲：</text>
+        <text class="sv-s" x="640" y="216">對好後鎖緊</text>
+        <text class="sv-s" x="625" y="130">鏡頭前端</text>
+      </svg></div>
+      <p class="note">機器視覺鏡頭通常有兩圈：一圈對焦、一圈光圈，各有一顆小螺絲可以鎖住。調好後一定要鎖，不然機台震動會讓它慢慢跑掉。</p>
+
+      <p>同一個校正板的點，對焦環轉到不同位置，拍出來長這樣：</p>
+      <div class="fovfig"><svg viewBox="0 0 760 250" role="img" aria-label="同一個黑點：太模糊、清楚銳利、轉過頭又模糊">
+        <defs>
+          <filter id="fB1" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="9"/></filter>
+          <filter id="fB2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+        </defs>
+        <rect class="sv-white" x="50" y="30" width="180" height="150" rx="4"/>
+        <circle class="sv-blackdot" cx="140" cy="105" r="42" filter="url(#fB1)"/>
+        <rect class="sv-white" x="290" y="30" width="180" height="150" rx="4"/>
+        <circle class="sv-blackdot" cx="380" cy="105" r="42"/>
+        <rect class="sv-white" x="530" y="30" width="180" height="150" rx="4"/>
+        <circle class="sv-blackdot" cx="620" cy="105" r="42" filter="url(#fB2)"/>
+        <text class="sv-bad" x="140" y="210" text-anchor="middle">✗ 模糊</text>
+        <text class="sv-s" x="140" y="234" text-anchor="middle">邊緣一圈灰灰的、毛毛的</text>
+        <text class="sv-good" x="380" y="210" text-anchor="middle">✓ 清楚（邊緣銳利）</text>
+        <text class="sv-s" x="380" y="234" text-anchor="middle">黑白分明，邊緣像刀切的</text>
+        <text class="sv-bad" x="620" y="210" text-anchor="middle">✗ 轉過頭，又模糊</text>
+        <text class="sv-s" x="620" y="234" text-anchor="middle">往回轉一點</text>
+        <text class="sv-s" x="260" y="110" text-anchor="middle">→</text>
+        <text class="sv-s" x="500" y="110" text-anchor="middle">→</text>
+      </svg></div>
+
+      <p><b>「邊緣銳利」</b><span class="en">（Sharp Edge）</span>的意思是：從黑點走到白底的那條邊，<b>一下子就從黑變白</b>，中間的灰色帶很窄。把邊緣放大到一格一格的像素看就很清楚。每一格的亮度叫灰度值<span class="en">（Gray Value）</span>，0 是全黑，255 是全白：</p>
+      <div class="fovfig"><svg viewBox="0 0 760 306" role="img" aria-label="放大邊緣：清楚時灰度值從 0 直接跳到 255，模糊時從 0 慢慢變到 255">
+        <text class="sv-good" x="40" y="30">✓ 清楚：黑 → 白 只花 1 格</text>
+        <g><rect x="94" y="50" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="118" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="142" y="50" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="166" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="190" y="50" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="214" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="238" y="50" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="262" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="286" y="50" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="310" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="334" y="50" width="48" height="48" fill="rgb(10,10,10)" stroke="#888" stroke-width="1"/><text x="358" y="80" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">10</text><rect x="382" y="50" width="48" height="48" fill="rgb(240,240,240)" stroke="#888" stroke-width="1"/><text x="406" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">240</text><rect x="430" y="50" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="454" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text><rect x="478" y="50" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="502" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text><rect x="526" y="50" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="550" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text><rect x="574" y="50" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="598" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text><rect x="622" y="50" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="646" y="80" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text></g>
+        <text class="sv-bad" x="40" y="166">✗ 模糊：黑 → 白 花了 8 格，中間一大段灰色</text>
+        <g><rect x="94" y="182" width="48" height="48" fill="rgb(0,0,0)" stroke="#888" stroke-width="1"/><text x="118" y="212" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">0</text><rect x="142" y="182" width="48" height="48" fill="rgb(8,8,8)" stroke="#888" stroke-width="1"/><text x="166" y="212" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">8</text><rect x="190" y="182" width="48" height="48" fill="rgb(25,25,25)" stroke="#888" stroke-width="1"/><text x="214" y="212" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">25</text><rect x="238" y="182" width="48" height="48" fill="rgb(55,55,55)" stroke="#888" stroke-width="1"/><text x="262" y="212" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">55</text><rect x="286" y="182" width="48" height="48" fill="rgb(95,95,95)" stroke="#888" stroke-width="1"/><text x="310" y="212" text-anchor="middle" fill="#fff" style="font:500 14px var(--mono)">95</text><rect x="334" y="182" width="48" height="48" fill="rgb(135,135,135)" stroke="#888" stroke-width="1"/><text x="358" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">135</text><rect x="382" y="182" width="48" height="48" fill="rgb(175,175,175)" stroke="#888" stroke-width="1"/><text x="406" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">175</text><rect x="430" y="182" width="48" height="48" fill="rgb(210,210,210)" stroke="#888" stroke-width="1"/><text x="454" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">210</text><rect x="478" y="182" width="48" height="48" fill="rgb(235,235,235)" stroke="#888" stroke-width="1"/><text x="502" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">235</text><rect x="526" y="182" width="48" height="48" fill="rgb(250,250,250)" stroke="#888" stroke-width="1"/><text x="550" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">250</text><rect x="574" y="182" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="598" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text><rect x="622" y="182" width="48" height="48" fill="rgb(255,255,255)" stroke="#888" stroke-width="1"/><text x="646" y="212" text-anchor="middle" fill="#000" style="font:500 14px var(--mono)">255</text></g>
+        <text class="sv-s" x="40" y="296">每格裡的數字 = 灰度值（Gray Value）：0 全黑、255 全白</text>
+        <line class="sv-dim" x1="358" y1="110" x2="406" y2="110"/>
+        <text class="sv-s" x="382" y="128" text-anchor="middle">邊緣在這</text>
+        <line class="sv-dim" x1="142" y1="242" x2="574" y2="242"/>
+        <text class="sv-s" x="358" y="262" text-anchor="middle">邊緣在哪裡？說不準</text>
+      </svg></div>
+      <p><b>為什麼這麼重要？</b>程式找點的中心，是先找點的邊緣在哪裡。邊緣模糊，程式不知道邊緣該算在哪一格，中心就會找偏，量出來的像素距離就不準，算出來的 mm/px 也跟著錯。</p>
+
+      <p><b>實際怎麼對焦（先調光圈，再對焦，最後再調一次光圈）：</b></p>
+      <ol class="steps">
+        <li><b>光圈先開到最大</b>（F 數字最小，例如 F1.4）。這時清楚的範圍（景深 Depth of Field）最窄，對焦最容易看出準不準。</li>
+        <li><b>對焦</b>：在 HDevelop 開即時影像（選單 <b>Assistants → Open New Image Acquisition</b>，連上相機後按 <b>Live</b>），把畫面放大到看得到點的邊緣，慢慢來回轉對焦環，停在<b>邊緣灰色帶最窄</b>的位置。</li>
+        <li><b>光圈收回要用的值</b>（例如 F4～F8）：清楚的範圍變寬，產品高低差一點也清楚，比較穩。</li>
+        <li><b>補亮度</b>：光圈收小畫面會變暗，用燈光或曝光時間（Exposure Time）補回來，增益（Gain）盡量不動。</li>
+        <li><b>再確認一次對焦</b>：有些鏡頭轉光圈時焦點會偏一點（焦點偏移 Focus Shift）。沒問題就把兩圈的固定螺絲都鎖緊。</li>
+      </ol>
+
+      <div class="dof" id="dof">
+        <div class="dofHead"><b>小動畫：光圈和對焦的關係</b><span class="small">按「播放示範」看完整順序，或自己拉下面的拉桿</span></div>
+        <div class="fovfig"><svg id="dofSide" viewBox="0 0 760 290" role="img" aria-label="側面圖：鏡頭光圈、光線錐形、清楚的範圍和產品位置">
+          <rect class="sv-photo" x="40" y="105" width="110" height="90" rx="8"/>
+          <text class="sv-s" x="95" y="155" text-anchor="middle">相機</text>
+          <rect class="sv-lensbody" x="150" y="70" width="50" height="160" rx="4"/>
+          <rect id="dofBand" class="sv-dofband" x="480" y="40" width="80" height="220"/>
+          <text id="dofBandT" class="sv-good" x="520" y="32" text-anchor="middle" style="font-size:14px">清楚的範圍（景深）</text>
+          <path id="dofCone" class="sv-cone" d=""/>
+          <path id="dofCone2" class="sv-cone" d=""/>
+          <rect id="dofBladeT" class="sv-blade" x="193" y="40" width="14" height="50"/>
+          <rect id="dofBladeB" class="sv-blade" x="193" y="210" width="14" height="50"/>
+          <line class="sv-prod" x1="490" y1="120" x2="490" y2="180"/>
+          <line class="sv-prod main" x1="520" y1="110" x2="520" y2="190"/>
+          <line class="sv-prod" x1="550" y1="120" x2="550" y2="180"/>
+          <text class="sv-s" x="490" y="206" text-anchor="middle">高</text>
+          <text class="sv-s" x="520" y="206" text-anchor="middle">產品</text>
+          <text class="sv-s" x="550" y="206" text-anchor="middle">低</text>
+          <polygon id="dofMark" class="sv-dot" points="0,0"/>
+          <text id="dofMarkT" class="sv-s" x="0" y="284" text-anchor="middle">對焦位置</text>
+          <text id="dofFT" class="sv-t" x="200" y="28" text-anchor="middle">光圈 F1.4</text>
+          <text class="sv-s" x="200" y="284" text-anchor="middle">光圈開口</text>
+        </svg></div>
+        <div class="dofRow">
+          <div>
+            <div class="small">相機看到的畫面</div>
+            <svg id="dofCam" viewBox="0 0 360 170" role="img" aria-label="相機畫面：三個高度的產品清晰程度和畫面亮度">
+              <defs>
+                <filter id="dz0" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur id="dz0b" stdDeviation="0"/></filter>
+                <filter id="dz1" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur id="dz1b" stdDeviation="0"/></filter>
+                <filter id="dz2" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur id="dz2b" stdDeviation="0"/></filter>
+              </defs>
+              <rect id="dofBg" x="0" y="0" width="360" height="130" rx="6" fill="rgb(210,210,210)"/>
+              <circle id="dofD0" cx="70" cy="65" r="24" filter="url(#dz0)"/>
+              <circle id="dofD1" cx="180" cy="65" r="24" filter="url(#dz1)"/>
+              <circle id="dofD2" cx="290" cy="65" r="24" filter="url(#dz2)"/>
+              <text class="sv-s" x="70" y="152" text-anchor="middle">產品高 5 mm</text>
+              <text class="sv-s" x="180" y="152" text-anchor="middle">剛好</text>
+              <text class="sv-s" x="290" y="152" text-anchor="middle">產品低 5 mm</text>
+            </svg>
+          </div>
+          <div>
+            <div class="small">清晰度曲線：轉對焦環時，畫面有多清楚</div>
+            <svg id="dofChart" viewBox="0 0 360 170" role="img" aria-label="清晰度和對焦環位置的關係曲線">
+              <line class="sv-axis" x1="30" y1="140" x2="345" y2="140"/>
+              <line class="sv-axis" x1="30" y1="20" x2="30" y2="140"/>
+              <text class="sv-s" x="22" y="30" text-anchor="end">清楚</text>
+              <text class="sv-s" x="22" y="140" text-anchor="end">糊</text>
+              <text class="sv-s" x="188" y="162" text-anchor="middle">對焦環位置 →</text>
+              <polyline id="dofCurve" class="sv-curve" points=""/>
+              <circle id="dofPt" class="sv-dot" cx="0" cy="0" r="6"/>
+            </svg>
+          </div>
+        </div>
+        <div class="dofCtl">
+          <label for="dofF">光圈（Aperture）<b id="dofFv">F1.4</b></label>
+          <input id="dofF" type="range" min="0" max="7" step="1" value="0">
+          <label for="dofX">對焦環（Focus Ring）<b id="dofXv"></b></label>
+          <input id="dofX" type="range" min="380" max="660" step="1" value="470">
+          <label for="dofE">曝光時間（Exposure Time）<b id="dofEv">0.5 ms</b></label>
+          <input id="dofE" type="range" min="0.5" max="20" step="0.1" value="0.5">
+        </div>
+        <div class="row">
+          <button class="btn" id="dofPlay" type="button">▶ 播放示範</button>
+          <span class="chip none" id="dofLock" hidden>已鎖緊</span>
+          <span class="small" id="dofInfo"></span>
+        </div>
+        <div class="dofCap" id="dofCap" aria-live="polite">按「播放示範」看完整順序。現在光圈開到最大，但還沒對焦，所以三個點都糊。</div>
+      </div>
+      <p><b>動畫看什麼：</b>光圈開大時，右邊曲線又尖又窄，轉一點點就從清楚變糊，所以很好找到正中間；光圈收小時，曲線變平，轉一大段看起來都差不多，反而找不到最準的位置。這就是為什麼要「先開大光圈對焦，再收小光圈」。</p>
+
+      <p class="note">對好焦之後，相機高度、鏡頭都不能再動。動了就要重新對焦、重新校正。</p>
+      <h3>亮度怎麼判斷？用數字，不靠感覺</h3>
+      <p>「點要黑、底要白」不是只靠經驗，可以用<b>灰度值</b><span class="en">（Gray Value）</span>量出來：讀黑點和白底各是多少，就知道亮度對不對。下面是同一片校正板在三種亮度下的樣子，下排是灰度直方圖<span class="en">（Gray Histogram）</span>：橫軸是灰度 0～255，山越高代表這個亮度的像素越多。</p>
+      <div class="fovfig"><svg viewBox="0 0 780 386" role="img" aria-label="太暗：底只有 90；剛好：點 20、底 210；過曝：底全部 255，點變小">
+        <defs><filter id="fB3" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2"/></filter></defs>
+        <text class="sv-bad" x="130" y="24" text-anchor="middle">✗ 太暗</text>
+        <rect x="50" y="36" width="160" height="110" rx="4" fill="rgb(90,90,90)"/>
+        <circle cx="130" cy="91" r="30" fill="rgb(15,15,15)"/>
+        <text class="sv-good" x="390" y="24" text-anchor="middle">✓ 剛好</text>
+        <rect x="310" y="36" width="160" height="110" rx="4" fill="rgb(210,210,210)"/>
+        <circle cx="390" cy="91" r="30" fill="rgb(20,20,20)"/>
+        <text class="sv-bad" x="650" y="24" text-anchor="middle">✗ 過曝（太亮）</text>
+        <rect x="570" y="36" width="160" height="110" rx="4" fill="rgb(255,255,255)" stroke="#bbb"/>
+        <circle cx="650" cy="91" r="22" fill="rgb(110,110,110)" filter="url(#fB3)"/>
+
+<text class="sv-s" x="390" y="172" text-anchor="middle">↓ 下排：上面每張照片的灰度直方圖（Gray Histogram）</text>
+        <g class="sv-hist" transform="translate(0,14)">
+        <rect class="sv-hframe" x="34" y="162" width="192" height="128" rx="6"/>
+        <rect class="sv-hd" x="48.0" y="252.9" width="3.4" height="9.1"/>
+        <rect class="sv-hd" x="52.1" y="237.3" width="3.4" height="24.7"/>
+        <rect class="sv-hd" x="56.1" y="237.3" width="3.4" height="24.7"/>
+        <rect class="sv-hd" x="60.2" y="252.9" width="3.4" height="9.1"/>
+        <rect class="sv-hb" x="92.6" y="257.2" width="3.4" height="4.8"/>
+        <rect class="sv-hb" x="96.6" y="242.5" width="3.4" height="19.5"/>
+        <rect class="sv-hb" x="100.7" y="216.7" width="3.4" height="45.3"/>
+        <rect class="sv-hb" x="104.7" y="202.0" width="3.4" height="60.0"/>
+        <rect class="sv-hb" x="108.8" y="216.7" width="3.4" height="45.3"/>
+        <rect class="sv-hb" x="112.8" y="242.5" width="3.4" height="19.5"/>
+        <rect class="sv-hb" x="116.8" y="257.2" width="3.4" height="4.8"/>
+        <line class="sv-axis" x1="44" y1="262" x2="216" y2="262"/>
+        <text class="sv-s" x="44" y="280" text-anchor="middle">0</text><text class="sv-s" x="130" y="280" text-anchor="middle">灰度 →</text><text class="sv-s" x="216" y="280" text-anchor="middle">255</text>
+        <text class="sv-s" x="54" y="228" text-anchor="middle">點</text>
+        <text class="sv-s" x="105" y="196" text-anchor="middle">底</text>
+        <rect class="sv-hframe" x="294" y="162" width="192" height="128" rx="6"/>
+        <rect class="sv-hd" x="308.0" y="260.2" width="3.4" height="1.8"/>
+        <rect class="sv-hd" x="312.1" y="250.5" width="3.4" height="11.5"/>
+        <rect class="sv-hd" x="316.1" y="235.5" width="3.4" height="26.5"/>
+        <rect class="sv-hd" x="320.2" y="239.6" width="3.4" height="22.4"/>
+        <rect class="sv-hd" x="324.2" y="255.0" width="3.4" height="7.0"/>
+        <rect class="sv-hb" x="433.5" y="257.2" width="3.4" height="4.8"/>
+        <rect class="sv-hb" x="437.6" y="242.5" width="3.4" height="19.5"/>
+        <rect class="sv-hb" x="441.6" y="216.7" width="3.4" height="45.3"/>
+        <rect class="sv-hb" x="445.6" y="202.0" width="3.4" height="60.0"/>
+        <rect class="sv-hb" x="449.7" y="216.7" width="3.4" height="45.3"/>
+        <rect class="sv-hb" x="453.7" y="242.5" width="3.4" height="19.5"/>
+        <rect class="sv-hb" x="457.8" y="257.2" width="3.4" height="4.8"/>
+        <line class="sv-axis" x1="304" y1="262" x2="476" y2="262"/>
+        <text class="sv-s" x="304" y="280" text-anchor="middle">0</text><text class="sv-s" x="390" y="280" text-anchor="middle">灰度 →</text><text class="sv-s" x="476" y="280" text-anchor="middle">255</text>
+        <text class="sv-s" x="317" y="228" text-anchor="middle">點</text>
+        <text class="sv-s" x="446" y="196" text-anchor="middle">底</text>
+        <rect class="sv-hframe" x="554" y="162" width="192" height="128" rx="6"/>
+        <rect class="sv-hd" x="620.7" y="259.1" width="3.4" height="2.9"/>
+        <rect class="sv-hd" x="624.7" y="256.2" width="3.4" height="5.8"/>
+        <rect class="sv-hd" x="628.8" y="252.3" width="3.4" height="9.7"/>
+        <rect class="sv-hd" x="632.8" y="248.4" width="3.4" height="13.6"/>
+        <rect class="sv-hd" x="636.8" y="246.2" width="3.4" height="15.8"/>
+        <rect class="sv-hd" x="640.9" y="246.6" width="3.4" height="15.4"/>
+        <rect class="sv-hd" x="644.9" y="249.6" width="3.4" height="12.4"/>
+        <rect class="sv-hd" x="649.0" y="253.7" width="3.4" height="8.3"/>
+        <rect class="sv-hd" x="653.0" y="257.3" width="3.4" height="4.7"/>
+        <rect class="sv-hd" x="657.1" y="259.8" width="3.4" height="2.2"/>
+        <rect class="sv-hb" x="734.0" y="196.0" width="3.4" height="66.0"/>
+        <line class="sv-axis" x1="564" y1="262" x2="736" y2="262"/>
+        <text class="sv-s" x="564" y="280" text-anchor="middle">0</text><text class="sv-s" x="650" y="280" text-anchor="middle">灰度 →</text><text class="sv-s" x="736" y="280" text-anchor="middle">255</text>
+        <text class="sv-s" x="638" y="240" text-anchor="middle">點（變灰）</text>
+        <text class="sv-s" x="733" y="190" text-anchor="end">底全擠在 255</text>
+        </g>
+        <text class="sv-s" x="130" y="332" text-anchor="middle">點 15、底 90</text>
+        <text class="sv-s" x="130" y="354" text-anchor="middle">兩座山太近，差只有 75</text>
+        <text class="sv-s" x="130" y="376" text-anchor="middle">程式分不太出點和底</text>
+        <text class="sv-s" x="390" y="332" text-anchor="middle">點 20、底 210</text>
+        <text class="sv-s" x="390" y="354" text-anchor="middle">兩座山分很開，差 190</text>
+        <text class="sv-s" x="390" y="376" text-anchor="middle">底沒碰到 255</text>
+        <text class="sv-s" x="650" y="332" text-anchor="middle">底全部變 255（飽和）</text>
+        <text class="sv-s" x="650" y="354" text-anchor="middle">點的邊緣被白光吃掉</text>
+        <text class="sv-s" x="650" y="376" text-anchor="middle">點變小，中心算不準</text>
+      </svg></div>
+
+      <p><b>判斷標準（常用的參考值）</b></p>
+      <div class="tablewrap"><table class="vocab">
+        <thead><tr><th>看什麼</th><th>參考值</th><th>不合格時</th></tr></thead>
+        <tbody>
+          <tr><td>黑點的灰度</td><td>≤ 50</td><td>太高 → 太亮或點被反光蓋住</td></tr>
+          <tr><td>白底的灰度</td><td>180～240</td><td>太低 → 太暗；到 255 → 過曝</td></tr>
+          <tr><td>黑白相差（對比 Contrast）</td><td>≥ 100</td><td>差太少 → 程式分不清點和底</td></tr>
+          <tr><td>有沒有 255 的地方</td><td>不能有一大片</td><td>有 → 過曝（Overexposure），要調暗</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">這些是業界常用的經驗範圍，不是硬性規定；重點是「點和底分得很開、白的不要碰到 255」。</p>
+
+      <p><b>在 HDevelop 怎麼看這些數字：</b></p>
+      <ol class="steps">
+        <li><b>Pixel Info</b>（Visualization → Pixel Info）：滑鼠移到黑點上，看 Gray 值；再移到白底上看一次。</li>
+        <li><b>灰度直方圖</b>（Visualization → Gray Histogram）：看是不是兩座分開的山、右邊有沒有擠在 255。</li>
+        <li><b>用程式算</b>（比較準，整片平均）：
+          <pre class="sheet">min_max_gray (Image, Image, 0, Min, Max, Range)   * 整張圖最暗、最亮、相差多少
+intensity (Dots, Image, MeanDot, DevDot)          * 黑點的平均灰度（Dots 是前面找到的點）</pre></li>
+      </ol>
+
+      <p><b>不合格怎麼調（照這個順序）：</b></p>
+      <ol class="steps">
+        <li><b>燈光亮度</b>：先調光源。</li>
+        <li><b>曝光時間</b><span class="en">（Exposure Time）</span>：相機設定裡調，時間越長越亮。</li>
+        <li><b>光圈</b><span class="en">（Aperture）</span>：F 數字越小越亮，但對焦範圍會變窄，調完要重新對焦。</li>
+        <li><b>增益</b><span class="en">（Gain）</span>：最後才動，盡量維持 0。增益會把雜訊<span class="en">（Noise）</span>一起放大。</li>
+        <li><b>反光</b>：板子表面有一塊特別亮，換燈的角度，或用擴散光（Diffuse Light），不要讓燈直接照進鏡頭。</li>
+      </ol>
+
+
+
+      <h3>3. 在 HDevelop 量「第一個點中心」到「最後一個點中心」</h3>
+      <p>HDevelop 是 HALCON 的開發軟體，就像寫 C# 用的 Visual Studio，可以開照片、寫 HALCON 程式、看結果。照片打開後，畫面上每個位置都有<b>像素座標</b>：Row<span class="en">（列，由上往下）</span>、Column<span class="en">（行，由左往右）</span>。</p>
+      <p>「量第一個點到最後一個點」意思是：<b>找出同一排最左邊那個點的中心座標，和最右邊那個點的中心座標，兩個相減，就知道中間隔了幾個像素</b>。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 300" role="img" aria-label="照片中同一排 11 個點，第一個點中心 Column 100，最後一個點中心 Column 610，相差 510 像素，中間 10 格">
+        <rect class="sv-photo" x="20" y="40" width="720" height="150" rx="4"/>
+        <text class="sv-s" x="30" y="30">Column（行）→　照片上的像素座標</text>
+        <g><circle class="sv-bdot" cx="70" cy="120" r="16"/><circle class="sv-bdot" cx="130" cy="120" r="16"/><circle class="sv-bdot" cx="190" cy="120" r="16"/><circle class="sv-bdot" cx="250" cy="120" r="16"/><circle class="sv-bdot" cx="310" cy="120" r="16"/><circle class="sv-bdot" cx="370" cy="120" r="16"/><circle class="sv-bdot" cx="430" cy="120" r="16"/><circle class="sv-bdot" cx="490" cy="120" r="16"/><circle class="sv-bdot" cx="550" cy="120" r="16"/><circle class="sv-bdot" cx="610" cy="120" r="16"/><circle class="sv-bdot" cx="670" cy="120" r="16"/><text class="sv-s" x="100" y="104" text-anchor="middle">1</text><text class="sv-s" x="160" y="104" text-anchor="middle">2</text><text class="sv-s" x="220" y="104" text-anchor="middle">3</text><text class="sv-s" x="280" y="104" text-anchor="middle">4</text><text class="sv-s" x="340" y="104" text-anchor="middle">5</text><text class="sv-s" x="400" y="104" text-anchor="middle">6</text><text class="sv-s" x="460" y="104" text-anchor="middle">7</text><text class="sv-s" x="520" y="104" text-anchor="middle">8</text><text class="sv-s" x="580" y="104" text-anchor="middle">9</text><text class="sv-s" x="640" y="104" text-anchor="middle">10</text></g>
+        <line class="sv-cross" x1="70" y1="88" x2="70" y2="152"/><line class="sv-cross" x1="38" y1="120" x2="102" y2="120"/>
+        <line class="sv-cross" x1="670" y1="88" x2="670" y2="152"/><line class="sv-cross" x1="638" y1="120" x2="702" y2="120"/>
+        <text class="sv-s" x="70" y="72" text-anchor="middle">第 1 個點</text>
+        <text class="sv-s" x="670" y="72" text-anchor="middle">第 11 個點</text>
+        <text class="sv-n" x="34" y="178">Column 100</text>
+        <text class="sv-n" x="726" y="178" text-anchor="end">Column 610</text>
+        <line class="sv-dim" x1="70" y1="214" x2="670" y2="214"/><line class="sv-dim" x1="70" y1="206" x2="70" y2="222"/><line class="sv-dim" x1="670" y1="206" x2="670" y2="222"/>
+        <text class="sv-t" x="370" y="244" text-anchor="middle">610 − 100 = <tspan class="sv-n">510 px</tspan>（量到的像素距離）</text>
+        <text class="sv-t" x="370" y="276" text-anchor="middle">11 個點，中間隔 <tspan class="sv-n">10 格</tspan> → 實際 10 × 2.5 mm = <tspan class="sv-n">25 mm</tspan></text>
+      </svg></div>
+      <div class="fbox">
+        <div><span class="name">實際長度</span><code>10 格 × 2.5 mm = 25 mm</code></div>
+        <div><span class="name">照片上</span><code>510 px</code></div>
+        <div><span class="name">所以 1 px 等於</span><code>25 mm ÷ 510 px = 0.04902 mm/px</code></div>
+      </div>
+      <p><b>為什麼不量相鄰兩個點就好？</b>相鄰兩點只有 51 px，找中心偏了 1 px 就差 2%；量 10 格有 510 px，偏 1 px 只差 0.2%。距離越長越準。</p>
+
+      <p><b>做法 A：用滑鼠看座標（最簡單，先懂原理）</b></p>
+      <ol class="steps">
+        <li>HDevelop 選單 <b>File → Read Image</b>，打開 plate.png。</li>
+        <li>選單 <b>Visualization → Pixel Info</b>，打開像素資訊視窗。</li>
+        <li>滑鼠移到第一個點的正中心，Pixel Info 會顯示這裡的 Row、Column，記下來（例如 Row 400、Column 100）。</li>
+        <li>滑鼠移到同一排最後一個點的正中心，記下 Column（例如 610）。</li>
+        <li>相減：610 − 100 = 510 px。</li>
+      </ol>
+      <p class="note">滑鼠很難剛好點在正中心，會差 1～2 px，所以只適合先學原理。正式要用做法 B。</p>
+
+      <p><b>做法 B：用程式自動找點中心（準，正式用這個）</b></p>
+      <pre class="sheet">read_image (Image, 'plate.png')                  * 讀照片
+threshold (Image, Region, 0, 80)                 * 把黑色的部分挑出來
+connection (Region, Dots)                        * 每個黑點分開成一個一個
+select_shape (Dots, Dots, 'area', 'and', 50, 5000) * 只留圓點大小的，去掉黑框
+area_center (Dots, Area, Row, Column)            * 算出每個點的中心座標
+* 在「變數視窗」看 Row、Column，找同一排最左和最右的點
+distance_pp (Row1, Col1, Row2, Col2, Distance)   * 兩點距離（px）</pre>
+      <p class="note">程式找出的中心可以精確到小數點（例如 510.3 px），比滑鼠準很多。threshold 的 0～80 是「多暗算黑點」，照片太亮或太暗要調整。板子如果有一點斜，兩點的 Row 不一樣，用 distance_pp 算斜線距離，不要只減 Column。</p>
+
+      <h3>4. 換算成 mm</h3>
+
+      <div class="f"><span class="name">實際長度</span><div class="ftab" id="L5a"></div></div><div class="f"><span class="name">實測比例（最重要的數字）</span><div class="ftab" id="L5b"></div></div><div class="f"><span class="name">和步驟 3 預估差多少</span><div class="ftab" id="L5c"></div></div>
+      <p class="note" id="L5n">以後程式裡：mm = 像素 × 實測比例<span class="en">（Scale）</span>。</p>
+    </div></details>
+  </section>
+
+  <!-- 6 驗證 -->
+  <section class="card" data-step="5" data-name="驗證" hidden>
+    <h2>量一個已知尺寸的東西</h2>
+    <p class="lead">用量規塊<span class="en">（Gauge Block）</span>或卡尺量過的標準件<span class="en">（Reference Part）</span>，看系統量得對不對。沒驗證過的比例不能上線。</p>
+    <div class="form" data-fields="gl,gpx,meas,tol"></div>
+    <div class="verdict" id="vVer"></div>
+    <details class="learn"><summary>看教學：怎麼判斷合格</summary><div class="body">
+      <h3>1. 為什麼要驗證？</h3>
+      <p class="why">步驟 5 算出的比例（Scale），例如 0.049 mm/px，只是「算出來的」。就像新買的秤，要先放一個知道重量的砝碼上去，看秤出來對不對，才敢拿來秤東西。<b>驗證</b><span class="en">（Verification）</span>就是拿一個<b>早就知道長度的東西</b>給相機量，看量出來的數字跟真的差多少。</p>
+
+      <h3>2. 「已知長度的東西」是什麼？</h3>
+      <div class="fovfig"><svg viewBox="0 0 760 270" role="img" aria-label="左：量規塊，一塊長度很準的鋼塊；右：用卡尺量過的零件">
+        <text class="sv-t" x="190" y="28" text-anchor="middle">A. 量規塊（Gauge Block）</text>
+        <polygon class="sv-ring" points="70,110 100,82 330,82 300,110"/>
+        <polygon class="sv-ring" points="300,110 330,82 330,152 300,180"/>
+        <rect class="sv-ring" x="70" y="110" width="230" height="70"/>
+        <text class="sv-n" x="185" y="152" text-anchor="middle">20.000 mm</text>
+        <line class="sv-dim" x1="70" y1="200" x2="300" y2="200"/>
+        <line class="sv-dim" x1="70" y1="192" x2="70" y2="208"/><line class="sv-dim" x1="300" y1="192" x2="300" y2="208"/>
+        <text class="sv-s" x="185" y="224" text-anchor="middle">長度出廠就很準（誤差約 0.001 mm）</text>
+        <text class="sv-s" x="185" y="246" text-anchor="middle">一塊鋼，上面刻著長度</text>
+
+        <text class="sv-t" x="575" y="28" text-anchor="middle">B. 用卡尺（Caliper）量過的零件</text>
+        <rect class="sv-ring" x="420" y="70" width="320" height="24" rx="3"/>
+        <rect class="sv-ring" x="440" y="94" width="16" height="96"/>
+        <rect class="sv-ring" x="600" y="60" width="70" height="44" rx="4"/>
+        <text class="sv-n" x="635" y="88" text-anchor="middle">20.00</text>
+        <rect class="sv-ring" x="610" y="104" width="16" height="86"/>
+        <rect class="sv-part" x="456" y="130" width="154" height="60"/>
+        <text x="533" y="166" text-anchor="middle" style="fill:#fff;font:600 15px var(--sans)">零件</text>
+        <text class="sv-s" x="575" y="224" text-anchor="middle">沒有量規塊時：先用卡尺量好一個零件</text>
+        <text class="sv-s" x="575" y="246" text-anchor="middle">把長度寫在上面，當「標準件」</text>
+      </svg></div>
+      <p class="note">這個「已知長度的東西」統稱<b>標準件</b><span class="en">（Reference Part）</span>。上面欄位「標準件實際長度」填的就是這個長度（例：20 mm）。</p>
+
+      <h3>3. 實際怎麼做（5 個動作）</h3>
+      <ol class="steps">
+        <li><b>放</b>：把標準件放在<b>產品平常的位置</b>，高度也要一樣。東西越靠近鏡頭，拍起來越大（手機靠近拍東西會變大一樣），高度不同比例就不同。</li>
+        <li><b>拍</b>：燈光、對焦都不動，拍一張照片。</li>
+        <li><b>量</b>：在 HDevelop 量標準件左右兩邊的距離有幾個像素（Pixel），例：408.3 px。填到「系統量到的像素」。</li>
+        <li><b>算</b>：像素 × 比例 = mm。網頁自動算：408.3 × 0.049 ≈ 20.015 mm。</li>
+        <li><b>比</b>：跟真的 20.000 mm 比，差 0.015 mm，這就是<b>誤差</b><span class="en">（Error）</span>。</li>
+      </ol>
+      <div class="fovfig"><svg viewBox="0 0 760 290" role="img" aria-label="相機拍到的標準件：量左右兩條邊之間 408.3 像素，乘上比例得到 20.015 mm">
+        <text class="sv-s" x="380" y="22" text-anchor="middle">相機拍到的照片（從上往下看）</text>
+        <rect class="sv-white" x="60" y="34" width="640" height="180" rx="4"/>
+        <rect x="176" y="70" width="408" height="108" fill="#8a9196"/>
+        <rect x="150" y="108" width="460" height="32" fill="none" stroke="var(--info)" stroke-width="2" stroke-dasharray="6 4"/>
+        <text x="380" y="204" text-anchor="middle" style="fill:var(--info);font:400 13px var(--sans)">藍色虛線＝量測框（Measure Rectangle）</text>
+        <line x1="176" y1="60" x2="176" y2="188" stroke="var(--accent)" stroke-width="3"/>
+        <line x1="584" y1="60" x2="584" y2="188" stroke="var(--accent)" stroke-width="3"/>
+        <text x="176" y="204" text-anchor="middle" style="fill:var(--accent);font:600 13px var(--sans)">左邊緣</text>
+        <text x="584" y="204" text-anchor="middle" style="fill:var(--accent);font:600 13px var(--sans)">右邊緣</text>
+        <text x="380" y="98" text-anchor="middle" style="fill:#fff;font:600 15px var(--sans)">標準件 20.000 mm</text>
+        <line class="sv-dim" x1="176" y1="160" x2="584" y2="160"/>
+        <polygon class="sv-dot" points="176,160 188,154 188,166"/><polygon class="sv-dot" points="584,160 572,154 572,166"/>
+        <rect x="320" y="148" width="120" height="24" rx="4" fill="var(--panel)"/>
+        <text class="sv-n" x="380" y="166" text-anchor="middle">408.3 px</text>
+        <text class="sv-t" x="380" y="248" text-anchor="middle">408.3 px × 0.049 mm/px = <tspan class="sv-n">20.015 mm</tspan></text>
+        <text class="sv-s" x="380" y="276" text-anchor="middle">真的是 20.000 mm → 誤差 0.015 mm</text>
+      </svg></div>
+
+      <p><b>在 HDevelop 量邊緣距離：</b></p>
+      <ol class="steps">
+        <li><b>先學原理（手動）</b>：跟步驟 5 一樣，用 Pixel Info 讀左邊緣和右邊緣的 Column，相減。會差 1～2 px，只能練習用。</li>
+        <li><b>正式用（程式）</b>：畫一個量測框橫跨標準件，讓程式找兩條邊：
+          <pre class="sheet">* Row, Col = 標準件中心；260 = 框的半長（要比標準件一半長）；20 = 框的半寬
+gen_measure_rectangle2 (Row, Col, 0, 260, 20, Width, Height, 'bilinear', MeasureHandle)
+measure_pos (Image, MeasureHandle, 1, 30, 'all', 'all', RowEdge, ColEdge, Amp, Distance)
+* 找到 2 條邊時，Distance 就是兩邊的距離（px），可精確到小數點
+close_measure (MeasureHandle)</pre></li>
+      </ol>
+      <p class="note">程式寫法是照 HALCON 文件整理的，請在裝了 HALCON 的電腦實際跑一次確認。measure_pos 的 30 是「邊緣要多明顯才算」，找不到邊就調小。</p>
+
+      <h3>4. 差 0.015 mm 算合格嗎？—— 1/10 法則</h3>
+      <p>先看產品圖面上的<b>公差</b><span class="en">（Tolerance）</span>，例如 20 ± 0.2 mm：19.8～20.2 都算好的。<b>量測工具本身的誤差，要小於公差的 1/10</b>，也就是 0.2 ÷ 10 = 0.02 mm。為什麼？看下面同一個「好的零件」，被準的和不準的工具量：</p>
+      <div class="fovfig"><svg viewBox="0 0 760 290" role="img" aria-label="同一個 20.18 mm 的好零件：誤差小的工具判斷正確，誤差大的工具可能判成不良">
+        <rect class="sv-zbad" x="220" y="40" width="83" height="220"/>
+        <rect class="sv-zgood" x="303" y="40" width="334" height="220"/>
+        <rect class="sv-zbad" x="637" y="40" width="83" height="220"/>
+        <text class="sv-bad" x="261" y="30" text-anchor="middle" style="font-size:14px">不合格</text>
+        <text class="sv-good" x="470" y="30" text-anchor="middle" style="font-size:14px">合格範圍 20 ± 0.2</text>
+        <text class="sv-bad" x="679" y="30" text-anchor="middle" style="font-size:14px">不合格</text>
+        <line class="sv-axis" x1="220" y1="62" x2="720" y2="62"/>
+        <text class="sv-s" x="303" y="56" text-anchor="middle">19.8</text><text class="sv-s" x="470" y="56" text-anchor="middle">20.0</text><text class="sv-s" x="637" y="56" text-anchor="middle">20.2</text>
+        <line class="sv-link" x1="620" y1="62" x2="620" y2="232"/>
+        <text class="sv-s" x="612" y="84" text-anchor="end">這個零件實際 20.18 mm（是好的）</text>
+
+        <text class="sv-t" x="20" y="134">工具準</text><text class="sv-s" x="20" y="154">誤差 ±0.02</text>
+        <line class="sv-dim" x1="603" y1="138" x2="637" y2="138" style="stroke-width:3"/>
+        <line class="sv-dim" x1="603" y1="128" x2="603" y2="148"/><line class="sv-dim" x1="637" y1="128" x2="637" y2="148"/>
+        <circle class="sv-dot" cx="620" cy="138" r="5"/>
+        <text class="sv-good" x="470" y="172" text-anchor="middle" style="font-size:14px">✓ 量出來 20.16～20.20，都在合格裡 → 判斷正確</text>
+
+        <text class="sv-t" x="20" y="214">工具不準</text><text class="sv-s" x="20" y="234">誤差 ±0.1</text>
+        <line x1="537" y1="218" x2="703" y2="218" stroke="var(--bad)" stroke-width="3"/>
+        <line x1="537" y1="208" x2="537" y2="228" stroke="var(--bad)" stroke-width="2"/><line x1="703" y1="208" x2="703" y2="228" stroke="var(--bad)" stroke-width="2"/>
+        <circle cx="620" cy="218" r="5" fill="var(--bad)"/>
+        <text class="sv-bad" x="470" y="252" text-anchor="middle" style="font-size:14px">✗ 可能量成 20.25 → 好的被丟掉（或壞的被放過）</text>
+        <text class="sv-s" x="470" y="282" text-anchor="middle">工具的誤差越小，越不會誤判</text>
+      </svg></div>
+      <p>範例：誤差 0.015 mm ≤ 0.02 mm → <b>合格</b>。網頁上面的判斷就是這樣算的。</p>
+
+      <h3>5. 換個角度看：差幾個像素？</h3>
+      <p>誤差除以比例，就知道差了幾格像素：0.015 mm ÷ 0.049 mm/px ≈ <b>0.3 px</b>，連一格都不到。程式找邊緣本來就會有零點幾格的誤差，<b>1 格以內算正常</b>；超過 1 格就要找原因。</p>
+      <div class="fovfig"><svg viewBox="0 0 760 170" role="img" aria-label="像素格子：真正邊緣和量到的邊緣只差 0.3 格">
+        <g>
+          <rect class="sv-px" x="140" y="40" width="80" height="80"/><rect class="sv-px" x="220" y="40" width="80" height="80"/><rect class="sv-px" x="300" y="40" width="80" height="80"/>
+          <rect class="sv-px" x="380" y="40" width="80" height="80"/><rect class="sv-px" x="460" y="40" width="80" height="80"/><rect class="sv-px" x="540" y="40" width="80" height="80"/>
+        </g>
+        <line x1="380" y1="30" x2="380" y2="130" stroke="var(--good)" stroke-width="3"/>
+        <line x1="404" y1="30" x2="404" y2="130" stroke="var(--accent)" stroke-width="3" stroke-dasharray="6 4"/>
+        <text class="sv-good" x="374" y="24" text-anchor="end" style="font-size:14px">真正的邊緣</text>
+        <text x="410" y="24" style="fill:var(--accent);font:600 14px var(--sans)">量到的邊緣</text>
+        <text class="sv-s" x="392" y="150" text-anchor="middle">差 0.3 格</text>
+        <text class="sv-s" x="180" y="150" text-anchor="middle">1 格 = 0.049 mm</text>
+      </svg></div>
+
+      <h3>6. 只量一次不夠：重複性（Repeatability）</h3>
+      <p>同一個標準件，<b>拿起來再放回去，重複量 10 次</b>。每次數字都很接近才算穩。例：</p>
+      <pre class="sheet">20.015  20.012  20.018  20.014  20.016
+20.013  20.017  20.015  20.011  20.016
+最大 20.018 − 最小 20.011 = 0.007 mm  → 跳動很小，穩</pre>
+      <p class="note">跳動範圍（最大 − 最小）也最好在公差的 1/10 以內。跳很大，代表對焦、燈光或機台震動有問題。</p>
+
+      <h3>7. 不合格怎麼辦？看誤差長什麼樣子</h3>
+      <div class="tablewrap"><table class="vocab">
+        <thead><tr><th>看到的狀況</th><th>可能原因</th><th>怎麼做</th></tr></thead>
+        <tbody>
+          <tr><td>每次都多（或少）差不多一樣多</td><td>比例算錯；標準件和校正板高度不同</td><td>重做步驟 5，校正板要放在產品高度</td></tr>
+          <tr><td>差好幾倍、差很離譜</td><td>欄位填錯（單位、點的間隔數）</td><td>檢查點距、隔幾格、像素數</td></tr>
+          <tr><td>數字一直跳</td><td>對焦不清楚、燈光閃、機台在震</td><td>回步驟 5 重新對焦、看亮度、鎖緊</td></tr>
+          <tr><td>放中間準、放邊邊不準</td><td>鏡頭邊緣變形（Distortion）</td><td>做步驟 7 正式校正</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>8. 用你填的數字算</h3>
+      <div class="f"><span class="name">系統量到的長度</span><div class="ftab" id="L6a"></div></div><div class="f"><span class="name">誤差</span><div class="ftab" id="L6b"></div></div><div class="f"><span class="name">合格標準（業界常用 1/10 法則）</span><div class="ftab" id="L6c"></div></div>
+      <p class="note">也可以拿誤差<span class="en">（Error）</span>除以比例，看差幾個像素<span class="en">（Pixel）</span>；在 1 像素以內就算正常。</p>
+    </div></details>
+  </section>
+
+  <!-- 7 正式校正 -->
+  <section class="card" data-step="6" data-name="正式校正" hidden>
+    <h2>HALCON 正式校正</h2>
+    <p class="lead">只判斷有沒有瑕疵<span class="en">（Defect）</span>，用步驟 5 就夠。要量尺寸、給機械手座標，照下面做。</p>
+    <ol class="check">
+      <li><input type="checkbox" id="c7a"><span><label for="c7a" class="t">準備 HALCON 校正板<span class="en">（Calibration Plate）</span>和它的描述檔</label><span class="d">描述檔<span class="en">（Description File）</span>是 .cpd，裡面記錄每個點的位置。板子大小約視野<span class="en">（FOV, Field of View）</span>的 1/3。</span></span></li>
+      <li><input type="checkbox" id="c7b"><span><label for="c7b" class="t">建立校正<span class="en">（Calibration）</span>資料</label><span class="d"><code>create_calib_data</code> → <code>set_calib_data_cam_param</code>（填步驟 3、4 的像素尺寸<span class="en">（Pixel Size）</span>和焦距<span class="en">（Focal Length）</span>當起始值）→ <code>set_calib_data_calib_object</code>（讀 .cpd）</span></span></li>
+      <li><input type="checkbox" id="c7c"><span><label for="c7c" class="t">拍 10～20 張，板子位置要變</label><span class="d">中間、四個角落、稍微傾斜幾張，讓整個畫面都被板子走過。每張用 <code>find_calib_object</code> 找點。</span></span></li>
+      <li><input type="checkbox" id="c7d"><span><label for="c7d" class="t">執行 <code>calibrate_cameras</code>，看回傳的誤差</label><span class="d">得到「相機內部參數<span class="en">（Camera Parameters）</span>」（含變形<span class="en">（Distortion）</span>修正）。把誤差<span class="en">（Error）</span>填到下面判斷。</span></span></li>
+      <li><input type="checkbox" id="c7e"><span><label for="c7e" class="t">板子平放在量測位置拍最後一張，取得位置</label><span class="d">用 <code>get_calib_data</code> 拿這張的位置；板子有厚度，用 <code>set_origin_pose</code> 把厚度扣掉，讓基準面落在產品表面。</span></span></li>
+      <li><input type="checkbox" id="c7f"><span><label for="c7f" class="t">量測時把像素<span class="en">（Pixel）</span>座標轉成 mm</label><span class="d"><code>image_points_to_world_plane(參數, 位置, 列, 行, 'mm', X, Y)</code>，C# 是 <code>HOperatorSet.ImagePointsToWorldPlane</code>。</span></span></li>
+      <li><input type="checkbox" id="c7g"><span><label for="c7g" class="t">存檔，回到步驟 6 再驗證一次</label><span class="d"><code>write_cam_par</code>、<code>write_pose</code> 存起來，程式開機時讀取，不用每次重校。</span></span></li>
+    </ol>
+    <div class="form" data-fields="ce"></div>
+    <div class="verdict" id="vCe"></div>
+    <details class="learn"><summary>看教學：為什麼還要做正式校正<span class="en">（Calibration）</span>？</summary><div class="body">
+      <p class="why">步驟 5 只算「一個比例」，假設整張圖每個地方都一樣。實際上鏡頭<span class="en">（Lens）</span>邊緣會變形（像魚眼）、相機<span class="en">（Camera）</span>也可能沒有正對產品，圖的邊邊比例會不同。只做有無判斷用簡易版就夠；要量尺寸、給機械手座標，就要做這套。</p>
+      <div class="f"><span class="name">誤差<span class="en">（Error）</span>判斷</span><code>&lt; 0.2 px   很好
+0.2～0.5    可以用
+&gt; 0.5 px   重拍重校</code></div>
+      <div class="f"><span class="name">換成 mm 大約是</span><div class="ftab" id="L7"></div></div>
+      <p class="note">誤差太大常見原因：圖有糊、板子沒拍到角落、光太亮讓點反光、拍照時板子在晃。</p>
+    </div></details>
+  </section>
+
+  <!-- 8 設定單 -->
+  <section class="card" data-step="7" data-name="設定單" hidden>
+    <h2>設定單</h2>
+    <p class="lead">網頁會記住你填的數字，下次打開直接看結果。換電腦或清除瀏覽器資料會不見，記得複製一份存起來。</p>
+    <pre class="sheet" id="sheet"></pre>
+    <div class="row">
+      <button class="btn" id="copy" type="button">複製設定單</button>
+      <button class="btn" id="saveTxt" type="button">另存 TXT</button>
+      <button class="btn" id="saveHtml" type="button">另存 HTML</button>
+      <button class="btn ghost" id="reset" type="button">恢復範例數字</button>
+      <span class="small" id="copyMsg" role="status"></span>
+    </div>
+    <h2 style="margin-top:8px">單字表<span class="en">（Glossary）</span></h2>
+    <div class="tablewrap"><table class="vocab">
+      <thead><tr><th>中文</th><th>English</th><th>意思</th></tr></thead>
+      <tbody>
+        <tr><td>像素</td><td>Pixel</td><td>照片上的一個小格子</td></tr>
+        <tr><td>解析度</td><td>Resolution</td><td>一格等於實際幾 mm（mm/pixel）</td></tr>
+        <tr><td>視野</td><td>FOV, Field of View</td><td>一張照片拍到的實際範圍</td></tr>
+        <tr><td>瑕疵</td><td>Defect</td><td>刮傷、缺口、髒污</td></tr>
+        <tr><td>餘量</td><td>Margin</td><td>視野比產品多留的空間</td></tr>
+        <tr><td>相機</td><td>Camera</td><td></td></tr>
+        <tr><td>感光晶片</td><td>Sensor</td><td>相機裡接收光的晶片</td></tr>
+        <tr><td>像素尺寸</td><td>Pixel Size</td><td>晶片上一格的實際大小（µm）</td></tr>
+        <tr><td>橫向 / 直向</td><td>Horizontal / Vertical</td><td>寬 / 高</td></tr>
+        <tr><td>鏡頭</td><td>Lens</td><td></td></tr>
+        <tr><td>焦距</td><td>Focal Length</td><td>鏡頭上寫的 mm 數</td></tr>
+        <tr><td>工作距離</td><td>WD, Working Distance</td><td>鏡頭前端到產品的距離</td></tr>
+        <tr><td>遠心鏡頭</td><td>Telecentric Lens</td><td>遠近大小不變的量測用鏡頭</td></tr>
+        <tr><td>對焦</td><td>Focus</td><td></td></tr>
+        <tr><td>對比</td><td>Contrast</td><td>亮暗差多少</td></tr>
+        <tr><td>雜訊</td><td>Noise</td><td>畫面上不該有的亂點</td></tr>
+        <tr><td>校正</td><td>Calibration</td><td>把像素換成 mm</td></tr>
+        <tr><td>校正板</td><td>Calibration Plate</td><td>印有精準點陣的板子</td></tr>
+        <tr><td>點距</td><td>Pitch</td><td>點和點的距離</td></tr>
+        <tr><td>實測比例</td><td>Scale</td><td>mm/pixel 實際值</td></tr>
+        <tr><td>標準件 / 量規塊</td><td>Gauge Block</td><td>尺寸已知的金屬塊</td></tr>
+        <tr><td>公差</td><td>Tolerance</td><td>圖面上允許的 ±</td></tr>
+        <tr><td>誤差</td><td>Error</td><td>量到和實際的差</td></tr>
+        <tr><td>變形</td><td>Distortion</td><td>鏡頭邊緣彎曲</td></tr>
+        <tr><td>相機內部參數</td><td>Camera Parameters</td><td>焦距、變形、像素尺寸等</td></tr>
+        <tr><td>位置 / 姿態</td><td>Pose</td><td>板子或產品在空間中的位置和角度</td></tr>
+        <tr><td>世界座標</td><td>World Coordinates</td><td>以 mm 表示的實際座標</td></tr>
+        <tr><td>重投影誤差</td><td>Reprojection Error</td><td>calibrate_cameras 回傳的誤差</td></tr>
+        <tr><td>焦點</td><td>Focal Point</td><td>平行光穿過鏡頭集中的那一點</td></tr>
+        <tr><td>相似三角形</td><td>Similar Triangles</td><td>形狀一樣、大小不同，比例相同</td></tr>
+        <tr><td>光圈</td><td>Aperture</td><td>鏡頭上的 F1.4、F2.8，管亮暗</td></tr>
+        <tr><td>靶面</td><td>Lens Format</td><td>鏡頭能蓋住多大的晶片，例如 2/3"</td></tr>
+        <tr><td>暗角</td><td>Vignetting</td><td>鏡頭蓋不住晶片時四角變黑</td></tr>
+        <tr><td>最近對焦距離</td><td>MOD, Minimum Object Distance</td><td>鏡頭最近能對焦的距離</td></tr>
+        <tr><td>成像圈</td><td>Image Circle</td><td>鏡頭投出來的圓形影像</td></tr>
+        <tr><td>對焦環</td><td>Focus Ring</td><td>鏡頭上轉來對焦的環</td></tr>
+        <tr><td>接圈</td><td>Extension Tube</td><td>裝在鏡頭和相機中間，讓鏡頭對得更近</td></tr>
+        <tr><td>微距鏡頭</td><td>Macro Lens</td><td>拍近距離小東西的鏡頭</td></tr>
+        <tr><td>HDevelop</td><td>HDevelop</td><td>HALCON 的開發軟體</td></tr>
+        <tr><td>列 / 行</td><td>Row / Column</td><td>像素座標：由上往下 / 由左往右</td></tr>
+        <tr><td>像素資訊</td><td>Pixel Info</td><td>HDevelop 顯示滑鼠位置座標的視窗</td></tr>
+        <tr><td>二值化</td><td>Threshold</td><td>依亮暗把圖分成要的和不要的</td></tr>
+        <tr><td>光圈環</td><td>Aperture Ring</td><td>鏡頭上調亮暗的那一圈</td></tr>
+        <tr><td>銳利</td><td>Sharp</td><td>邊緣黑白分明，對焦清楚</td></tr>
+        <tr><td>模糊 / 失焦</td><td>Blur / Out of Focus</td><td>沒對好焦，邊緣灰灰的</td></tr>
+        <tr><td>灰度值</td><td>Gray Value</td><td>一格像素的亮度，0 黑～255 白</td></tr>
+        <tr><td>即時影像</td><td>Live</td><td>相機畫面一直更新，調焦時用</td></tr>
+        <tr><td>灰度直方圖</td><td>Gray Histogram</td><td>每種亮度各有多少像素的圖</td></tr>
+        <tr><td>過曝 / 飽和</td><td>Overexposure / Saturation</td><td>太亮，白的都變 255</td></tr>
+        <tr><td>曝光時間</td><td>Exposure Time</td><td>相機收光的時間，越長越亮</td></tr>
+        <tr><td>增益</td><td>Gain</td><td>用電子放大亮度，雜訊也變多</td></tr>
+        <tr><td>擴散光</td><td>Diffuse Light</td><td>柔和不刺眼、比較不會反光的光</td></tr>
+        <tr><td>景深</td><td>Depth of Field</td><td>前後清楚的範圍；光圈越小越寬</td></tr>
+        <tr><td>焦點偏移</td><td>Focus Shift</td><td>轉光圈時焦點跟著偏一點</td></tr>
+        <tr><td>F 值</td><td>F-number</td><td>光圈大小：數字越小開口越大、越亮</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <div class="nav" style="margin-top:14px">
+    <button class="btn ghost" id="prev" type="button">← 上一步</button>
+    <button class="btn" id="next" type="button">下一步 →</button>
+  </div>
+</div></main>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+
+  // ---------- 欄位 ----------
+  const F = {
+    d:{label:'最小瑕疵',en:'Min Defect',unit:'mm',dec:3,hint:'客戶要抓出的最小刮傷、缺口。不知道就留空'},
+    k:{label:'瑕疵要佔幾格',en:'Pixels per Defect',unit:'px',dec:1,hint:'對比清楚 3、一般 4、表面有紋路 5'},
+    w:{label:'產品最寬處',en:'Product Width',unit:'mm',dec:1,hint:'用尺量產品最寬的地方'},
+    m:{label:'預留餘量',en:'Margin',unit:'%',dec:0,hint:'產品位置會偏，一般 10～20',allowNeg:true},
+    fov:{label:'橫向視野',en:'FOV Width',unit:'mm',dec:1,hint:'一張照片拍到的寬度，通常留空讓系統算'},
+    px:{label:'橫向像素',en:'Horizontal Pixels',unit:'px',dec:0,ceil:true,hint:'規格表 2448 × 2048 的前面數字'},
+    py:{label:'直向像素',en:'Vertical Pixels',unit:'px',dec:0,ceil:true,hint:'後面的數字'},
+    ps:{label:'像素尺寸',en:'Pixel Size',unit:'µm',dec:2,hint:'規格表的 Pixel size'},
+    res:{label:'解析度',en:'Resolution',unit:'mm/px',dec:4,hint:'一格等於幾 mm，通常留空'},
+    fovY:{label:'直向視野',en:'FOV Height',unit:'mm',dec:1,hint:'通常留空'},
+    wd:{label:'工作距離',en:'Working Distance',unit:'mm',dec:0,hint:'鏡頭前端到產品的距離'},
+    f:{label:'鏡頭焦距',en:'Focal Length',unit:'mm',dec:1,hint:'鏡頭上寫的 mm 數。還沒買就留空'},
+    sensor:{label:'感光晶片寬',en:'Sensor Width',unit:'mm',dec:2,hint:'通常留空，由像素算'},
+    pitch:{label:'校正板點距',en:'Pitch',unit:'mm',dec:3,hint:'校正板包裝上寫的'},
+    gaps:{label:'中間隔幾格',en:'Gaps',unit:'格',dec:0,hint:'11 個點 = 10 格'},
+    ppx:{label:'量到的像素距離',en:'Measured Pixels',unit:'px',dec:1,hint:'HDevelop 量到的'},
+    scale:{label:'實測比例',en:'Scale',unit:'mm/px',dec:5,hint:'通常留空'},
+    gl:{label:'標準件實際長度',en:'Gauge Length',unit:'mm',dec:3,hint:'卡尺量的',plain:true},
+    gpx:{label:'系統量到的像素',en:'Measured Pixels',unit:'px',dec:1,hint:'程式量到的'},
+    meas:{label:'系統量到的長度',en:'Measured Length',unit:'mm',dec:3,hint:'通常留空'},
+    tol:{label:'產品公差 ±',en:'Tolerance',unit:'mm',dec:3,hint:'圖面上寫的',plain:true},
+    ce:{label:'calibrate_cameras 誤差',en:'Calibration Error',unit:'px',dec:2,hint:'跑完後填',plain:true},
+  };
+  const SOLVE_KEYS = Object.keys(F).filter(x => !F[x].plain);
+
+  // ---------- 公式（每條都能解任何一個未知數，排序 = 優先順序）----------
+  const EQ = [
+    {id:'E5',vars:['sensor','px','ps'],s:{sensor:v=>v.px*v.ps/1000,px:v=>v.sensor*1000/v.ps,ps:v=>v.sensor*1000/v.px}},
+    {id:'E2',vars:['fov','w','m'],s:{fov:v=>v.w*(1+v.m/100),w:v=>v.fov/(1+v.m/100),m:v=>(v.fov/v.w-1)*100}},
+    {id:'E3',vars:['res','fov','px'],s:{res:v=>v.fov/v.px,fov:v=>v.res*v.px,px:v=>v.fov/v.res}},
+    {id:'E4',vars:['fovY','res','py'],s:{fovY:v=>v.res*v.py,res:v=>v.fovY/v.py,py:v=>v.fovY/v.res}},
+    {id:'E6',vars:['f','sensor','wd','fov'],s:{f:v=>v.sensor*v.wd/v.fov,wd:v=>v.f*v.fov/v.sensor,fov:v=>v.sensor*v.wd/v.f,sensor:v=>v.f*v.fov/v.wd}},
+    {id:'E7',vars:['scale','pitch','gaps','ppx'],s:{scale:v=>v.pitch*v.gaps/v.ppx,ppx:v=>v.pitch*v.gaps/v.scale,pitch:v=>v.scale*v.ppx/v.gaps,gaps:v=>v.scale*v.ppx/v.pitch}},
+    {id:'E8',vars:['meas','gpx','scale'],s:{meas:v=>v.gpx*v.scale,gpx:v=>v.meas/v.scale,scale:v=>v.meas/v.gpx}},
+    {id:'E1',vars:['d','res','k'],s:{d:v=>v.res*v.k,res:v=>v.d/v.k,k:v=>v.d/v.res}},
+  ];
+  const EQTEXT = {E1:'最小瑕疵 = 解析度 × 佔幾格',E2:'視野 = 產品寬 × (1 + 餘量%)',E3:'解析度 = 視野 ÷ 橫向像素',E4:'直向視野 = 解析度 × 直向像素',E5:'晶片寬 = 橫向像素 × 像素尺寸 ÷ 1000',E6:'焦距 = 晶片寬 × 工作距離 ÷ 視野',E7:'實測比例 = 點距 × 格數 ÷ 量到像素',E8:'量到長度 = 像素 × 實測比例'};
+
+  // 自動算出來時的說明：[意思, 公式（{變數} 會代入數字）]
+  const CAP = {
+    'd@E1':['這組設定能穩定抓的最小瑕疵','解析度 × 佔幾格 = {res} × {k}'],
+    'k@E1':['瑕疵在畫面上會佔幾格','最小瑕疵 ÷ 解析度 = {d} ÷ {res}'],
+    'res@E1':['需要的解析度，每格不能比這更粗','最小瑕疵 ÷ 佔幾格 = {d} ÷ {k}'],
+    'res@E3':['實際解析度','視野 ÷ 橫向像素 = {fov} ÷ {px}'],
+    'res@E4':['解析度','直向視野 ÷ 直向像素 = {fovY} ÷ {py}'],
+    'fov@E2':['需要的視野','產品寬 × (1 + 餘量%) = {w} × (1 + {m})'],
+    'fov@E3':['最大能用的視野，再大就抓不到瑕疵','解析度 × 橫向像素 = {res} × {px}'],
+    'fov@E6':['這顆鏡頭在這距離拍到的視野（估算）','晶片寬 × 工作距離 ÷ 焦距 = {sensor} × {wd} ÷ {f}'],
+    'w@E2':['產品最大可以到這麼寬','視野 ÷ (1 + 餘量%) = {fov} ÷ (1 + {m})'],
+    'm@E2':['剩下的餘量','(視野 ÷ 產品寬 − 1) × 100 = ({fov} ÷ {w} − 1) × 100'],
+    'px@E3':['相機橫向至少要這麼多像素','視野 ÷ 解析度 = {fov} ÷ {res}'],
+    'px@E5':['橫向像素','晶片寬 × 1000 ÷ 像素尺寸 = {sensor} × 1000 ÷ {ps}'],
+    'py@E4':['直向至少要','直向視野 ÷ 解析度 = {fovY} ÷ {res}'],
+    'fovY@E4':['直向拍得到','解析度 × 直向像素 = {res} × {py}'],
+    'ps@E5':['像素尺寸','晶片寬 × 1000 ÷ 橫向像素 = {sensor} × 1000 ÷ {px}'],
+    'sensor@E5':['感光晶片寬','橫向像素 × 像素尺寸 ÷ 1000 = {px} × {ps} ÷ 1000'],
+    'sensor@E6':['感光晶片寬','焦距 × 視野 ÷ 工作距離 = {f} × {fov} ÷ {wd}'],
+    'f@E6':['理想焦距（估算）','晶片寬 × 工作距離 ÷ 視野 = {sensor} × {wd} ÷ {fov}'],
+    'wd@E6':['鏡頭要擺這麼遠（估算）','焦距 × 視野 ÷ 晶片寬 = {f} × {fov} ÷ {sensor}'],
+    'scale@E7':['實測比例，以後 mm = 像素 × 這個數','點距 × 格數 ÷ 量到像素 = {pitch} × {gaps} ÷ {ppx}'],
+    'scale@E8':['實測比例','長度 ÷ 像素 = {meas} ÷ {gpx}'],
+    'ppx@E7':['預計會量到','點距 × 格數 ÷ 比例 = {pitch} × {gaps} ÷ {scale}'],
+    'pitch@E7':['點距','比例 × 像素 ÷ 格數 = {scale} × {ppx} ÷ {gaps}'],
+    'gaps@E7':['格數','比例 × 像素 ÷ 點距 = {scale} × {ppx} ÷ {pitch}'],
+    'meas@E8':['系統量到的長度','像素 × 實測比例 = {gpx} × {scale}'],
+    'gpx@E8':['預計會量到','長度 ÷ 比例 = {meas} ÷ {scale}'],
+  };
+
+  // ---------- 範例與情境 ----------
+  const EXAMPLE = {d:'0.2',k:'4',w:'100',m:'20',px:'2448',py:'2048',ps:'3.45',wd:'300',pitch:'2.5',gaps:'10',ppx:'510',gl:'20',gpx:'408.3',tol:'0.2',ce:'0.15',cam:'2448,2048,3.45'};
+  const DESIGN = ['d','k','w','m','fov','px','py','ps','res','fovY','wd','f','sensor'];
+  const SCEN = [
+    {t:'知道瑕疵和產品，要選相機',v:{d:'0.2',k:'4',w:'100',m:'20',wd:'300'},go:2},
+    {t:'已有相機和產品，問能抓多小',v:{k:'4',w:'100',m:'20',px:'2448',py:'2048',ps:'3.45',wd:'300',cam:'2448,2048,3.45'},go:0},
+    {t:'已有相機和瑕疵要求，問產品最大多大',v:{d:'0.2',k:'4',m:'20',px:'2448',py:'2048',ps:'3.45',wd:'300',cam:'2448,2048,3.45'},go:1},
+    {t:'已有相機和鏡頭，問拍多寬、抓多小',v:{k:'4',m:'20',px:'2448',py:'2048',ps:'3.45',wd:'300',f:'25',cam:'2448,2048,3.45'},go:3},
+  ];
+
+  // ---------- 建立欄位 ----------
+  document.querySelectorAll('.form[data-fields]').forEach(box => {
+    box.dataset.fields.split(',').forEach(x => {
+      const c = F[x];
+      const el = document.createElement('div');
+      el.className = 'fld'; el.id = 'f-' + x; el.dataset.src = 'none';
+      el.innerHTML = `<div class="lb"><label for="${x}">${c.label}<span class="en">（${c.en}）</span></label>${c.plain ? '' : '<span class="chip none">留空</span>'}</div>
+        <div class="in"><input id="${x}" type="text" inputmode="decimal" autocomplete="off"><span class="unit">${c.unit}</span>${c.plain ? '' : `<button class="clr" type="button" aria-label="清除${c.label}，改成自動算" title="清除，改成自動算">×</button>`}</div>
+        <div class="cap">${c.hint}</div>`;
+      box.appendChild(el);
+    });
+  });
+
+  const src = {};            // 'user' | 'auto'
+  let solved = {}, how = {}, checks = [];
+  const checksId = ['c5a','c5b','c5c','c7a','c7b','c7c','c7d','c7e','c7f','c7g'];
+  const KEY = 'halcon-res-sop-v2';
+  let step = 0;
+
+  const fmt = (x, v) => {
+    if (!Number.isFinite(v)) return '';
+    const c = F[x];
+    if (c.ceil && src[x] !== 'user') return String(Math.ceil(v - 1e-9));
+    return String(+v.toFixed(c.dec));
+  };
+  const num = s => { const n = parseFloat(String(s).replace(/,/g,'')); return Number.isFinite(n) ? n : NaN; };
+
+  function setUserValues(obj){
+    SOLVE_KEYS.concat(['gl','tol','ce']).forEach(x => {
+      const has = obj[x] !== undefined && obj[x] !== '';
+      $(x).value = has ? obj[x] : '';
+      src[x] = has ? 'user' : 'auto';
+    });
+    $('cam').value = obj.cam || '';
+  }
+
+  // ---------- 解方程 ----------
+  function solve(){
+    const v = {}; how = {};
+    SOLVE_KEYS.forEach(x => {
+      if (src[x] === 'user'){ const n = num($(x).value); if (Number.isFinite(n) && (n > 0 || F[x].allowNeg)) v[x] = n; }
+    });
+    let go = true;
+    while (go){
+      go = false;
+      for (const e of EQ){
+        const unk = e.vars.filter(x => !(x in v));
+        if (unk.length !== 1) continue;
+        const x = unk[0], r = e.s[x](v);
+        if (Number.isFinite(r) && (r > 0 || F[x].allowNeg)){ v[x] = r; how[x] = e.id; go = true; break; }
+      }
+    }
+    checks = [];
+    for (const e of EQ){
+      if (e.vars.some(x => !(x in v))) continue;
+      if (e.vars.some(x => how[x] === e.id)) continue;
+      const main = e.vars[0], c = e.s[main](v), a = v[main];
+      checks.push({id:e.id, main, calc:c, actual:a, rel: Math.abs(c - a) / Math.abs(a)});
+    }
+    solved = v;
+  }
+
+  function capText(x){
+    const t = CAP[x + '@' + how[x]];
+    if (!t) return ['自動算',''];
+    const body = t[1].replace(/\{(\w+)\}/g, (_, k) => fmt(k, solved[k]) + ' ' + F[k].unit);
+    return [t[0], '= ' + body + ' = ' + fmt(x, solved[x]) + ' ' + F[x].unit];
+  }
+
+  // ---------- 畫面 ----------
+  function paint(){
+    const active = document.activeElement && document.activeElement.id;
+    SOLVE_KEYS.forEach(x => {
+      const el = $('f-' + x), chip = el.querySelector('.chip'), cap = el.querySelector('.cap');
+      let st;
+      if (src[x] === 'user' && $(x).value.trim() !== '') st = 'user';
+      else if (x in solved) st = 'auto'; else st = 'none';
+      el.dataset.src = st;
+      chip.className = 'chip ' + st;
+      chip.textContent = st === 'user' ? '我填的' : st === 'auto' ? '自動算' : '留空';
+      if (st === 'auto'){
+        if (active !== x) $(x).value = fmt(x, solved[x]);
+        const [a, b] = capText(x);
+        cap.innerHTML = `${a}<br><code>${b}</code>`;
+      } else {
+        if (st === 'none' && active !== x) $(x).value = '';
+        cap.textContent = F[x].hint;
+      }
+    });
+    verdicts();
+    kpis();
+    tabs();
+    sheet();
+    learn();
+    drawGrid();
+    $('figStatic').innerHTML || ($('figStatic').innerHTML = fovSvg(120, 100, 2400, 2000, '淡格只是示意，真正的格子小到畫不出來（橫的有 2400 格）。'));
+    $('figLive').innerHTML = fovSvg(solved.fov, solved.fovY, solved.px, solved.py, '');
+  }
+
+  const V = (id, cls, html) => { const el = $(id); el.className = 'verdict ' + (html ? cls : ''); el.innerHTML = html || ''; };
+  const n = (x, v) => fmt(x, v === undefined ? solved[x] : v);
+  let mainCls = '';
+
+  function verdicts(){
+    const v = solved;
+    // 主判斷：瑕疵
+    let cls = 'info', msg = '';
+    const c1 = checks.find(c => c.id === 'E1');
+    if (c1){
+      const can = v.res * v.k;
+      if (can <= v.d * 1.0005){ cls = 'good'; msg = `夠用。這組設定能抓到 ${n('d', can)} mm，比要求的 ${n('d')} mm 小。`; }
+      else if (can <= v.d * 1.15){ cls = 'warn'; msg = `差一點。只能抓到 ${n('d', can)} mm，要求 ${n('d')} mm。可縮小餘量、換高一級相機。`; }
+      else { cls = 'bad'; msg = `不夠。只能抓到 ${n('d', can)} mm，要求 ${n('d')} mm。相機橫向至少要 ${Math.ceil(v.fov / (v.d / v.k))} 像素，或視野縮到 ${n('fov', v.d / v.k * v.px)} mm 以內（可分兩台拍）。`; }
+    } else if (how.d === 'E1'){
+      msg = `沒有填瑕疵要求，所以直接算出：這組設定最小能穩定抓到 <b>${n('d')} mm</b>。`;
+    } else if (how.res === 'E1' && 'd' in v){
+      msg = `要抓 ${n('d')} mm，每格不能大於 ${n('res')} mm。` + (how.px === 'E3' ? `相機橫向至少要 <b>${n('px')} 像素</b>，到步驟 3 選一台比這大的。` : '');
+    } else if (!('d' in v)){
+      msg = '填入最小瑕疵；或留空，到步驟 2、3 填產品和相機，系統會算出能抓多小。';
+    }
+    mainCls = c1 ? cls : '';
+    V('vMain1', cls, msg); V('vMain3', cls, msg);
+
+    // 視野
+    if ('m' in v && v.m < 0) V('vFov','bad',`視野比產品還小 ${n('m', -v.m)}%，產品放不進畫面。`);
+    else if (how.w === 'E2') V('vFov','info',`產品最大只能到 <b>${n('w')} mm</b>，再寬就要換像素更多的相機。`);
+    else if (how.m === 'E2' && v.m < 5) V('vFov','warn',`餘量只剩 ${n('m')}%，產品位置稍偏就可能拍不完整。`);
+    else V('vFov','', '');
+
+    // 鏡頭
+    const LENS = [4,6,8,12,16,25,35,50,75,100];
+    const c6 = checks.find(c => c.id === 'E6');
+    if (c6){
+      const lensFov = v.sensor * v.wd / v.f, d = (lensFov - v.fov) / v.fov * 100;
+      if (Math.abs(d) <= 10) V('vLens','good',`這顆 ${n('f')} mm 鏡頭在 ${n('wd')} mm 拍到約 ${n('fov', lensFov)} mm，和需要的 ${n('fov')} mm 差 ${d.toFixed(1)}%，可以用。`);
+      else V('vLens','warn',`這顆 ${n('f')} mm 鏡頭在 ${n('wd')} mm 拍到約 ${n('fov', lensFov)} mm，需要 ${n('fov')} mm。${lensFov < v.fov ? '拍不完整' : '拍太大，每格變粗'}，工作距離改成約 ${n('wd', v.f * v.fov / v.sensor)} mm。`);
+    } else if (how.f === 'E6'){
+      const below = LENS.filter(x => x <= v.f).pop(), above = LENS.find(x => x > v.f);
+      const exact = LENS.find(x => Math.abs(x - v.f) / v.f < 0.05);
+      if (exact) V('vLens','good',`接近市售 ${exact} mm 鏡頭，直接用。`);
+      else V('vLens','warn',`市售沒有 ${n('f')} mm。` + (above ? `選 ${above} mm，工作距離拉到約 ${n('wd', above * v.fov / v.sensor)} mm。` : '') + (below ? `空間不夠就選 ${below} mm，距離縮到約 ${n('wd', below * v.fov / v.sensor)} mm。` : ''));
+    } else if (how.wd === 'E6') V('vLens','info',`用 ${n('f')} mm 鏡頭，鏡頭前端到產品約 <b>${n('wd')} mm</b>。`);
+    else if (how.fov === 'E6') V('vLens','info',`這顆鏡頭在 ${n('wd')} mm 拍到約 <b>${n('fov')} mm</b> 寬。`);
+    else V('vLens','info','填工作距離，或填已有鏡頭的焦距。');
+
+    // 校正
+    if ('scale' in v && 'res' in v && how.res !== 'E1'){
+      const d = (v.scale - v.res) / v.res * 100;
+      if (Math.abs(d) <= 5) V('vCal','good',`和估算的 ${n('res')} 差 ${d.toFixed(1)}%，正常。以後一律用實測 ${n('scale')}。`);
+      else V('vCal','warn',`和估算的 ${n('res')} 差 ${d.toFixed(1)}%，偏多。檢查工作距離、焦距、板子高度；確認沒錯就以實測為準。`);
+    } else if ('scale' in v) V('vCal','info',`以後 mm = 像素 × ${n('scale')}。`);
+    else V('vCal','info','填入校正板三個數字。');
+
+    // 驗證
+    const tol = num($('tol').value);
+    const gl = num($('gl').value);
+    if ('meas' in v && gl > 0){
+      const err = Math.abs(v.meas - gl), errPx = err / v.scale;
+      if (!(tol > 0)) V('vVer','info',`誤差 ${err.toFixed(3)} mm（約 ${errPx.toFixed(1)} 像素）。填入公差就能判斷合不合格。`);
+      else if (err <= tol / 10) V('vVer','good',`合格。量到 ${n('meas')} mm，誤差 ${err.toFixed(3)} mm，在公差 1/10（${(tol/10).toFixed(3)} mm）以內。`);
+      else if (errPx <= 1.5) V('vVer','warn',`誤差 ${err.toFixed(3)} mm 只差約 ${errPx.toFixed(1)} 像素，校正沒問題，是每格太粗。要達到 ${(tol/10).toFixed(3)} mm 需換更多像素的相機或縮小視野。`);
+      else V('vVer','bad',`誤差 ${err.toFixed(3)} mm（約 ${errPx.toFixed(1)} 像素）太大，回步驟 5 重量或做正式校正。`);
+    } else if (how.gpx === 'E8') V('vVer','info',`比例正確的話，${n('meas')} mm 的標準件應該量到約 ${n('gpx')} 像素。`);
+    else if (!('scale' in v)) V('vVer','info','先完成步驟 5 的校正比例。');
+    else V('vVer','info','填入標準件長度和量到的像素。');
+
+    // 正式校正
+    const ce = num($('ce').value);
+    if (!Number.isFinite(ce)) V('vCe','info','跑完 calibrate_cameras 後填入誤差。');
+    else {
+      const mm = 'scale' in v ? `，約 ${(ce * v.scale).toFixed(4)} mm` : '';
+      if (ce < 0.2) V('vCe','good',`${ce} 像素${mm}，校正得很好。`);
+      else if (ce <= 0.5) V('vCe','warn',`${ce} 像素${mm}，可以用；多拍幾張角落會更好。`);
+      else V('vCe','bad',`${ce} 像素${mm}，太大，重拍重校。`);
+    }
+
+    // 數字互相矛盾
+    const bad = checks.filter(c => c.id !== 'E1' && c.id !== 'E6' && c.rel > 0.01);
+    $('conflicts').innerHTML = bad.map(c => `<div class="verdict warn">填的數字對不起來：${EQTEXT[c.id]}，算出來是 ${fmt(c.main, c.calc)}，但填的是 ${fmt(c.main, c.actual)}。把其中一格清空（按 ×）讓系統算。</div>`).join('');
+  }
+
+  function kpis(){
+    const v = solved;
+    const items = [
+      ['最小瑕疵<i>Defect</i>', 'd' in v ? (checks.find(c=>c.id==='E1') ? n('d', v.res*v.k) : n('d')) + ' mm' : '—', mainCls],
+      ['解析度<i>Resolution</i>', 'res' in v ? n('res') + ' mm' : '—'],
+      ['視野<i>FOV</i>', 'fov' in v ? n('fov') + ('fovY' in v ? ' × ' + n('fovY') : '') + ' mm' : '—'],
+      ['相機<i>Camera</i>', 'px' in v ? n('px') + ('py' in v ? '×' + n('py') : '') : '—'],
+      ['焦距<i>Focal Length</i>', 'f' in v ? n('f') + ' mm' : '—'],
+      ['實測比例<i>Scale</i>', 'scale' in v ? n('scale') : '—'],
+    ];
+    $('kpis').innerHTML = items.map(([a,b,c]) => `<div class="kpi ${c||''}"><span>${a}</span><b>${b}</b></div>`).join('');
+  }
+
+  const cards = [...document.querySelectorAll('.card[data-step]')];
+  function tabs(){
+    const done = [
+      'd' in solved, 'fov' in solved, 'px' in solved, 'f' in solved && 'wd' in solved,
+      'scale' in solved, document.getElementById('vVer').classList.contains('good'),
+      Number.isFinite(num($('ce').value)), false
+    ];
+    $('tabs').innerHTML = cards.map((c, i) => `<button role="tab" type="button" aria-selected="${i === step}" data-i="${i}"><span class="no">${i+1}</span>${c.dataset.name}${i < 7 ? `<span class="dot ${done[i] ? 'on' : ''}"></span>` : ''}</button>`).join('');
+  }
+  function show(i){
+    step = Math.max(0, Math.min(cards.length - 1, i));
+    cards.forEach((c, j) => c.hidden = j !== step);
+    $('prev').disabled = step === 0;
+    $('next').disabled = step === cards.length - 1;
+    tabs(); save();
+  }
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ show(+b.dataset.i); scrollTo({top:0}); } });
+  $('prev').addEventListener('click', () => { show(step - 1); scrollTo({top:0}); });
+  $('next').addEventListener('click', () => { show(step + 1); scrollTo({top:0}); });
+
+  // ---------- 教學裡的代入算式（數字對齊在名稱正下方）----------
+  function learn(){
+    const v = solved, gl = num($('gl').value), tol = num($('tol').value), ce = num($('ce').value);
+    const K = (zh, en, key) => ({zh, en, key, val: () => v[key]});
+    const C = (zh, en, fn, unit, dec) => ({zh, en, val: fn, unit, dec});
+    const show = t => {
+      const x = t.val(); if (!Number.isFinite(x)) return '？';
+      const u = t.key ? F[t.key].unit : t.unit;
+      return (t.key ? fmt(t.key, x) : String(+x.toFixed(t.dec))) + (u ? ' ' + u : '');
+    };
+    const lab = t => `${t.zh}<span class="en">（${t.en}）</span>`;
+    const tab = (out, rel, expr, opt = {}) => {
+      let r1 = `<td class="o">${lab(out)}</td><td class="r">${rel}</td>`;
+      let r2 = `<td class="o v">${opt.showOut ? show(out) : ''}</td><td class="r">${rel}</td>`;
+      expr.forEach(e => {
+        if (typeof e === 'string'){ r1 += `<td class="op">${e}</td>`; r2 += `<td class="op">${e}</td>`; }
+        else { r1 += `<td>${lab(e)}</td>`; r2 += `<td class="v">${show(e)}</td>`; }
+      });
+      const res = opt.result ? opt.result() : show(out);
+      return `<table class="ft"><tr>${r1}</tr><tr>${r2}</tr><tr><td></td><td class="r">${opt.showOut ? rel : rel}</td><td class="v res" colspan="${expr.length}">${res}</td></tr></table>`;
+    };
+    const put = (id, h) => { const el = $(id); if (el) el.innerHTML = h; };
+
+    const d = K('最小瑕疵','Min Defect','d'), k = K('佔幾格','Pixels per Defect','k');
+    const w = K('產品寬','Product Width','w'), m = K('餘量','Margin','m');
+    const fov = K('視野','FOV','fov'), px = K('橫向像素','Horizontal Pixels','px'), py = K('直向像素','Vertical Pixels','py');
+    const ps = K('像素尺寸','Pixel Size','ps'), sensor = K('晶片寬','Sensor Width','sensor'), wd = K('工作距離','Working Distance','wd');
+    const need = C('需要解析度','Required Resolution', () => v.d / v.k, 'mm/px', 4);
+    const r3 = C('解析度','Resolution', () => v.fov / v.px, 'mm/px', 4);
+
+    put('L1', tab(need, '=', [d, '÷', k]));
+    put('L2a', tab(C('視野','FOV', () => v.w * (1 + v.m / 100), 'mm', 1), '=', [w, '× (1 +', m, ')']));
+    put('L2b', tab(C('需要像素','Required Pixels', () => Math.ceil(v.fov / (v.d / v.k) - 1e-9), 'px', 0), '=', [fov, '÷', need]));
+    put('L2c', tab(need, '=', [d, '÷', k]));
+    const mx = C('最大視野','Max FOV', () => v.d / v.k * v.px, 'mm', 1);
+    put('L2d', tab(mx, '=', [need, '×', px]));
+    put('L2e', tab(C('產品最大','Max Product Width', () => mx.val() / (1 + v.m / 100), 'mm', 1), '=', [mx, '÷ (1 +', m, ')']));
+    if ([v.d, v.k, v.px, v.m].every(Number.isFinite)){
+      const need0 = v.d / v.k, mx0 = need0 * v.px, mp0 = mx0 / (1 + v.m / 100);
+      $('L2n').textContent = `意思：${fmt('d', v.d)} mm 的瑕疵要佔 ${fmt('k', v.k)} px，每格最粗 ${fmt('res', need0)} mm/px；相機橫向 ${fmt('px', v.px)} px，所以視野最大 ${fmt('res', need0)} mm/px × ${fmt('px', v.px)} px = ${fmt('fov', mx0)} mm，扣掉 ${fmt('m', v.m)}% 餘量，產品最寬只能 ${fmt('w', mp0)} mm。` + ('w' in v && how.w !== 'E2' ? (v.w <= mp0 ? `你的產品 ${fmt('w', v.w)} mm，放得下。` : `你的產品 ${fmt('w', v.w)} mm，超過了，要換像素更多的相機或分兩台拍。`) : '');
+    }
+
+    put('L3a', tab(r3, '=', [fov, '÷', px]));
+    put('L3b', tab(C('最小可抓瑕疵','Min Detectable Defect', () => r3.val() * v.k, 'mm', 3), '=', [r3, '×', k]));
+    put('L3c', tab(C('直向視野','FOV Height', () => r3.val() * v.py, 'mm', 1), '=', [r3, '×', py]));
+
+    put('L4a', tab(C('晶片寬','Sensor Width', () => v.px * v.ps / 1000, 'mm', 2), '=', [px, '×', ps, '÷ 1000']));
+    const fi = v.sensor * v.wd / v.fov;
+    put('L4b', tab(C('理想焦距','Focal Length', () => fi, 'mm', 1), '≈', [sensor, '×', wd, '÷', fov]));
+    const LENS = [4,6,8,12,16,25,35,50,75,100];
+    const lens = Number.isFinite(fi) ? [LENS.find(x => x > fi), LENS.filter(x => x <= fi).pop()].filter(Boolean) : [NaN];
+    put('L4c', lens.map(L => tab(C('新工作距離','New WD', () => L * v.fov / v.sensor, 'mm', 0), '≈', [C('市售焦距','Lens Focal Length', () => L, 'mm', 0), '×', fov, '÷', sensor])).join(''));
+
+    const real = C('實際長度','Real Length', () => v.pitch * v.gaps, 'mm', 3);
+    const sc = C('實測比例','Scale', () => real.val() / v.ppx, 'mm/px', 5);
+    const est = C('預估解析度','Estimated Resolution', () => v.fov / v.px, 'mm/px', 5);
+    put('L5a', tab(real, '=', [K('點距','Pitch','pitch'), '×', K('格數','Gaps','gaps')]));
+    put('L5b', tab(sc, '=', [real, '÷', K('量到的像素','Measured Pixels','ppx')]));
+    put('L5c', tab(C('差距','Difference', () => (sc.val() - est.val()) / est.val() * 100, '%', 1), '=', ['(', sc, '−', est, ') ÷', est, '× 100']));
+    $('L5n').textContent = 'scale' in v ? `以後程式裡：mm = 像素 × ${fmt('scale', v.scale)}。例如量到瑕疵 6 px，就是 6 px × ${fmt('scale', v.scale)} mm/px = ${(6 * v.scale).toFixed(3)} mm。` : '以後程式裡：mm = 像素 × 實測比例。';
+
+    const scale = K('實測比例','Scale','scale');
+    const meas = C('量到長度','Measured Length', () => v.gpx * v.scale, 'mm', 3);
+    const err = C('誤差','Error', () => Math.abs(meas.val() - gl), 'mm', 3);
+    const tolT = C('公差','Tolerance', () => tol, 'mm', 3);
+    put('L6a', tab(meas, '=', [K('量到的像素','Measured Pixels','gpx'), '×', scale]));
+    put('L6b', tab(err, '=', ['|', meas, '−', C('實際長度','Gauge Length', () => gl, 'mm', 3), '|']));
+    put('L6c', tab(err, '≤', [tolT, '÷ 10'], {showOut: true, result: () => {
+      const e = err.val(); if (!Number.isFinite(e) || !Number.isFinite(tol)) return '？';
+      return `${(tol / 10).toFixed(3)} mm → ${e <= tol / 10 ? '合格' : '不合格'}`;
+    }}));
+    put('L7', tab(C('誤差換成 mm','Error in mm', () => ce * v.scale, 'mm', 4), '≈', [C('誤差像素','Reprojection Error', () => ce, 'px', 2), '×', scale]));
+  }
+
+  function sheetRows(){
+    const rows = ['d','k','w','m','fov','fovY','px','py','ps','res','wd','f','sensor','pitch','gaps','ppx','scale','gl','gpx','meas','tol','ce'];
+    return rows.map(x => {
+      const v = F[x].plain ? num($(x).value) : solved[x];
+      const ok = Number.isFinite(v);
+      const tag = !ok ? '' : (F[x].plain || src[x] === 'user' && $(x).value.trim() !== '' ? '填' : '算');
+      return {label: F[x].label.replace('calibrate_cameras ','校正'), en: F[x].en || '', val: ok ? fmt(x, v) : '—', unit: ok ? F[x].unit : '', tag};
+    });
+  }
+  function sheet(){
+    const L = x => {
+      const v = F[x].plain ? num($(x).value) : solved[x];
+      if (!Number.isFinite(v)) return '—';
+      const tag = F[x].plain || src[x] === 'user' && $(x).value.trim() !== '' ? '填' : '算';
+      return `${fmt(x, v)} ${F[x].unit}（${tag}）`;
+    };
+    const rows = ['d','k','w','m','fov','fovY','px','py','ps','res','wd','f','sensor','pitch','gaps','ppx','scale','gl','gpx','meas','tol','ce'];
+    const pad = s => s + '　'.repeat(Math.max(0, 9 - s.length));
+    $('sheet').textContent = rows.map(x => pad(F[x].label.replace('calibrate_cameras ','校正')) + L(x)).join('\n')
+      + '\n\n判斷：' + ($('vMain1').textContent || '—');
+  }
+
+  // ---------- 像素格子示意 ----------
+  function drawGrid(){
+    const c = $('grid'), g = c.getContext('2d');
+    const cs = getComputedStyle(document.documentElement), col = k => cs.getPropertyValue(k).trim();
+    const res = solved.scale || solved.res, d = solved.d;
+    const N = 12, W = c.width, cell = W / N;
+    g.clearRect(0, 0, W, W);
+    const dpx = d / res;
+    if (Number.isFinite(dpx)){
+      const r = Math.min(dpx, N - 1) * cell / 2, cx = W/2 + cell*.3, cy = W/2 - cell*.2, S = 6;
+      for (let i=0;i<N;i++) for (let j=0;j<N;j++){
+        let hit = 0;
+        for (let a=0;a<S;a++) for (let b=0;b<S;b++){ const x=(i+(a+.5)/S)*cell, y=(j+(b+.5)/S)*cell; if ((x-cx)**2+(y-cy)**2 <= r*r) hit++; }
+        if (hit){ g.globalAlpha = hit/(S*S); g.fillStyle = col('--cell'); g.fillRect(i*cell, j*cell, cell, cell); }
+      }
+      g.globalAlpha = 1;
+      g.strokeStyle = col('--ink'); g.lineWidth = 2; g.setLineDash([6,5]);
+      g.beginPath(); g.arc(cx, cy, r, 0, Math.PI*2); g.stroke(); g.setLineDash([]);
+    }
+    g.strokeStyle = col('--grid'); g.lineWidth = 1;
+    for (let i=0;i<=N;i++){ g.beginPath(); g.moveTo(i*cell,0); g.lineTo(i*cell,W); g.stroke(); g.beginPath(); g.moveTo(0,i*cell); g.lineTo(W,i*cell); g.stroke(); }
+    $('gridCap').textContent = Number.isFinite(dpx)
+      ? `你目前的數字：每格 ${(+res.toFixed(4))} mm，${(+d.toFixed(3))} mm 的瑕疵（虛線圈）約佔 ${dpx.toFixed(1)} 格。顏色越淡的格子越容易被當成雜訊。`
+      : '填入瑕疵和解析度後，這裡會畫出瑕疵佔幾格。';
+  }
+
+  // ---------- 視野框圖 ----------
+  function fovSvg(fw, fh, px, py, note){
+    if (!(fw > 0 && fh > 0 && px > 0 && py > 0)) return '<p class="small">填入視野和相機像素後顯示。</p>';
+    px = Math.ceil(px - 1e-9); py = Math.ceil(py - 1e-9);
+    const s = Math.min(360 / fw, 290 / fh), rw = fw * s, rh = fh * s, x = 100, y = 70 + (290 - rh) / 2, step = rw / 24;
+    const res = fw / px, r2 = v => String(+v.toFixed(1));
+    let g = '';
+    for (let i = 1; i < 24; i++) g += `<line class="sv-grid" x1="${x+i*step}" y1="${y}" x2="${x+i*step}" y2="${y+rh}"/>`;
+    for (let yy = y + step; yy < y + rh - 0.5; yy += step) g += `<line class="sv-grid" x1="${x}" y1="${yy}" x2="${x+rw}" y2="${yy}"/>`;
+    const hx = x + step * 2, hy = y + step * 2, zx = 540, zs = 150, zy = 140, zc = zs / 5;
+    let zg = '';
+    for (let i = 1; i < 5; i++) zg += `<line class="sv-grid" x1="${zx+i*zc}" y1="${zy}" x2="${zx+i*zc}" y2="${zy+zs}"/><line class="sv-grid" x1="${zx}" y1="${zy+i*zc}" x2="${zx+zs}" y2="${zy+i*zc}"/>`;
+    const cx = x + rw / 2, cy = y + rh / 2, T = (a,b,c,d) => `<line class="sv-dim" x1="${a}" y1="${b}" x2="${c}" y2="${d}"/>`;
+    return `<svg viewBox="0 0 720 ${note ? 470 : 450}" role="img" aria-label="視野 ${r2(fw)} 乘 ${r2(fh)} 毫米，切成 ${px} 乘 ${py} 格">
+      <rect class="sv-frame" x="${x}" y="${y}" width="${rw}" height="${rh}"/>${g}
+      <rect class="sv-hi" x="${hx}" y="${hy}" width="${step}" height="${step}"/>
+      ${T(x,y-16,x+rw,y-16)}${T(x,y-22,x,y-10)}${T(x+rw,y-22,x+rw,y-10)}
+      <text class="sv-t" x="${cx}" y="${y-28}" text-anchor="middle">上：<tspan class="sv-n">${r2(fw)} mm</tspan> ＝ <tspan class="sv-n">${px}</tspan> 格</text>
+      ${T(x,y+rh+16,x+rw,y+rh+16)}${T(x,y+rh+10,x,y+rh+22)}${T(x+rw,y+rh+10,x+rw,y+rh+22)}
+      <text class="sv-t" x="${cx}" y="${y+rh+44}" text-anchor="middle">下：<tspan class="sv-n">${r2(fw)} mm</tspan> ＝ <tspan class="sv-n">${px}</tspan> 格</text>
+      ${T(x-16,y,x-16,y+rh)}${T(x-22,y,x-10,y)}${T(x-22,y+rh,x-10,y+rh)}
+      <text class="sv-t" transform="rotate(-90 ${x-30} ${cy})" x="${x-30}" y="${cy}" text-anchor="middle">左：<tspan class="sv-n">${r2(fh)} mm</tspan> ＝ <tspan class="sv-n">${py}</tspan> 格</text>
+      ${T(x+rw+16,y,x+rw+16,y+rh)}${T(x+rw+10,y,x+rw+22,y)}${T(x+rw+10,y+rh,x+rw+22,y+rh)}
+      <text class="sv-t" transform="rotate(90 ${x+rw+30} ${cy})" x="${x+rw+30}" y="${cy}" text-anchor="middle">右：<tspan class="sv-n">${r2(fh)} mm</tspan> ＝ <tspan class="sv-n">${py}</tspan> 格</text>
+      <path class="sv-link" d="M${hx+step} ${hy} L${zx} ${zy} M${hx+step} ${hy+step} L${zx} ${zy+zs}"/>
+      <rect class="sv-zoom" x="${zx}" y="${zy}" width="${zs}" height="${zs}"/>${zg}
+      <rect class="sv-hi" x="${zx+2*zc}" y="${zy+2*zc}" width="${zc}" height="${zc}"/>
+      <text class="sv-t" x="${zx+zs/2}" y="${zy-14}" text-anchor="middle">放大看</text>
+      <text class="sv-t" x="${zx+zs/2}" y="${zy+zs+28}" text-anchor="middle">1 格 ＝</text>
+      <text class="sv-n" x="${zx+zs/2}" y="${zy+zs+52}" text-anchor="middle">${+res.toFixed(4)} mm</text>
+      <text class="sv-s" x="${zx+zs/2}" y="${zy+zs+74}" text-anchor="middle">（${r2(fw)} ÷ ${px}）</text>
+      ${note ? `<text class="sv-s" x="${x}" y="462">${note}</text>` : ''}
+    </svg>`;
+  }
+
+  // ---------- 儲存 ----------
+  function save(){
+    try {
+      const o = {step, cam: $('cam').value, checks:{}};
+      SOLVE_KEYS.concat(['gl','tol','ce']).forEach(x => { if (src[x] === 'user' && $(x).value.trim() !== '') o[x] = $(x).value.trim(); });
+      checksId.forEach(i => o.checks[i] = $(i).checked);
+      localStorage.setItem(KEY, JSON.stringify(o));
+    } catch(e) {}
+  }
+
+  // ---------- 事件 ----------
+  function recalc(){ solve(); paint(); save(); }
+  SOLVE_KEYS.concat(['gl','tol','ce']).forEach(x => {
+    const inp = $(x);
+    inp.addEventListener('input', () => {
+      src[x] = inp.value.trim() === '' ? 'auto' : 'user';
+      if (['px','py','ps'].includes(x)) $('cam').value = '';
+      recalc();
+    });
+    inp.addEventListener('focus', () => { if ($('f-' + x).dataset.src === 'auto') inp.select(); });
+    inp.addEventListener('blur', () => paint());
+    const clr = $('f-' + x).querySelector('.clr');
+    if (clr) clr.addEventListener('click', () => {
+      inp.value = ''; src[x] = 'auto';
+      if (['px','py','ps'].includes(x)) $('cam').value = '';
+      recalc();
+    });
+  });
+  $('cam').addEventListener('change', e => {
+    if (!e.target.value) return;
+    const [a, b, p] = e.target.value.split(',');
+    $('px').value = a; $('py').value = b; $('ps').value = p;
+    src.px = src.py = src.ps = 'user';
+    recalc();
+  });
+  checksId.forEach(i => $(i).addEventListener('change', () => { tabs(); save(); }));
+
+  $('scen').innerHTML = SCEN.map((s, i) => `<button type="button" data-i="${i}">${s.t}</button>`).join('');
+  $('scen').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const sc = SCEN[+b.dataset.i];
+    const keep = {};
+    SOLVE_KEYS.concat(['gl','tol','ce']).forEach(x => { if (!DESIGN.includes(x) && src[x] === 'user') keep[x] = $(x).value; });
+    setUserValues(Object.assign({}, keep, sc.v));
+    recalc(); show(sc.go); scrollTo({top:0});
+  });
+
+  $('copy').addEventListener('click', () => {
+    const t = $('sheet').textContent;
+    const fallback = () => { const r = document.createRange(); r.selectNodeContents($('sheet')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('copyMsg').textContent = '已選取，請按 ⌘C / Ctrl+C'; };
+    try { navigator.clipboard.writeText(t).then(() => $('copyMsg').textContent = '已複製', fallback); } catch(e) { fallback(); }
+  });
+  // ---------- 另存設定單 ----------
+  const stamp = () => { const d = new Date(), p = n => String(n).padStart(2, '0');
+    return {file: `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`,
+            show: `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`}; };
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let dlNs = null;   // 在 claude.ai 裡要用平台的下載功能；本機/GitHub 用一般下載
+  try { if (window.claude && claude.use) claude.use('downloads').then(n => { dlNs = n; }, () => {}); } catch(e) {}
+  function download(name, text, type){
+    if (dlNs){
+      dlNs.save({filename: name, data: text})
+        .then(() => { $('copyMsg').textContent = '已另存：' + name; })
+        .catch(e => { $('copyMsg').textContent = e && e.code === 'declined' ? '已取消另存' : '這裡不能另存，請改用「複製設定單」'; });
+      return;
+    }
+    try {
+      const url = URL.createObjectURL(new Blob([text], {type: type + ';charset=utf-8'}));
+      const a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      $('copyMsg').textContent = '已另存：' + name + '（在「下載」資料夾）';
+    } catch(e) { $('copyMsg').textContent = '這個瀏覽器不能另存，請改用「複製設定單」'; }
+  }
+  $('saveTxt').addEventListener('click', () => {
+    const t = stamp();
+    download(`相機設定單_${t.file}.txt`, '\ufeff相機設定單（解析度與校正 SOP）\n存檔時間：' + t.show + '\n\n' + $('sheet').textContent + '\n', 'text/plain');
+  });
+  $('saveHtml').addEventListener('click', () => {
+    const t = stamp(), rows = sheetRows();
+    const tr = rows.map(r => `<tr><td>${esc(r.label)}<br><small>${esc(r.en)}</small></td><td class="v">${esc(r.val)}</td><td>${esc(r.unit)}</td><td class="${r.tag === '填' ? 'u' : 'c'}">${esc(r.tag)}</td></tr>`).join('');
+    const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>相機設定單 ${esc(t.show)}</title>
+<style>body{font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#fff;color:#1b2328;margin:24px auto;max-width:760px;padding:0 16px}
+h1{font-size:1.3rem;margin:0 0 4px}p{color:#5b6870;margin:0 0 16px}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid #d3dade;padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#eef1f3;font-size:.85rem}small{color:#5b6870}td.v{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:600;text-align:right}td.u{color:#b45309}td.c{color:#5b6870}
+.verdict{margin-top:16px;padding:10px 12px;background:#eef1f3;border-radius:8px}@media print{body{margin:0}}</style></head><body>
+<h1>相機設定單（解析度與校正 SOP）</h1><p>存檔時間：${esc(t.show)}　｜　「填」＝自己填的，「算」＝網頁算出來的</p>
+<table><thead><tr><th>項目</th><th style="text-align:right">數值</th><th>單位</th><th>來源</th></tr></thead><tbody>${tr}</tbody></table>
+<div class="verdict"><b>判斷：</b>${esc($('vMain1').textContent || '—')}</div></body></html>`;
+    download(`相機設定單_${t.file}.html`, html, 'text/html');
+  });
+
+  $('reset').addEventListener('click', () => {
+    setUserValues(EXAMPLE); checksId.forEach(i => $(i).checked = false);
+    $('copyMsg').textContent = '已恢復範例數字'; recalc();
+  });
+
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', drawGrid); } catch(e) {}
+  new MutationObserver(drawGrid).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+
+  // ---------- 開始 ----------
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {}
+  setUserValues(saved || EXAMPLE);
+  if (saved && saved.checks) checksId.forEach(i => $(i).checked = !!saved.checks[i]);
+  solve(); paint();
+  show(saved && Number.isInteger(saved.step) ? saved.step : 0);
+})();
+</script>
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  if (!$('dof')) return;
+  const FS = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16];
+  const P = [490, 520, 550];               // 產品：高、剛好、低
+  const LX = 200;                          // 光圈位置
+  const st = {F: 1.4, X: 470, E: 0.5};
+  let anim = null, locked = false;
+  const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch(e) { return false; } })();
+
+  const half = F => 60 * 1.4 / F;          // 光圈開口一半（畫面 px）
+  const blurAt = (x, F, X) => half(F) * Math.abs(x - X) / (X - LX);
+
+  function render(){
+    const a = half(st.F), X = st.X;
+    $('dofBladeT').setAttribute('height', Math.max(0, 150 - a - 40));
+    $('dofBladeB').setAttribute('y', 150 + a);
+    $('dofBladeB').setAttribute('height', Math.max(0, 260 - 150 - a));
+    $('dofCone').setAttribute('d', `M${LX} ${150-a} L${X} 150 L${LX} ${150+a} Z`);
+    const k = a / (X - LX), y = 740;
+    $('dofCone2').setAttribute('d', `M${X} 150 L${y} ${150 - k*(y-X)} L${y} ${150 + k*(y-X)} Z`);
+    const dof = 3 / k, x1 = Math.max(LX + 10, X - dof), x2 = Math.min(755, X + dof);
+    $('dofBand').setAttribute('x', x1); $('dofBand').setAttribute('width', Math.max(2, x2 - x1));
+    $('dofBandT').setAttribute('x', Math.min(Math.max((x1 + x2) / 2, 300), 640));
+    $('dofMark').setAttribute('points', `${X},258 ${X-8},270 ${X+8},270`);
+    $('dofMarkT').setAttribute('x', X);
+    const Ft = (Math.round(st.F * 10) / 10).toString();
+    $('dofFT').textContent = '光圈 F' + Ft;
+
+    // 相機畫面
+    const bg = Math.max(0, Math.min(255, Math.round(210 * (st.E / 0.5) * Math.pow(1.4 / st.F, 2))));
+    const dot = Math.round(Math.min(bg, 255) * 0.07);
+    $('dofBg').setAttribute('fill', `rgb(${bg},${bg},${bg})`);
+    P.forEach((p, i) => {
+      $('dofD' + i).setAttribute('fill', `rgb(${dot},${dot},${dot})`);
+      $('dz' + i + 'b').setAttribute('stdDeviation', Math.min(14, blurAt(p, st.F, X) * 0.9).toFixed(2));
+    });
+
+    // 清晰度曲線
+    const pts = [];
+    for (let x = 380; x <= 660; x += 4){
+      const b = blurAt(520, st.F, x), s = 1 / (1 + Math.pow(b / 1.2, 2));
+      pts.push(`${(30 + (x - 380) / 280 * 315).toFixed(1)},${(140 - s * 115).toFixed(1)}`);
+    }
+    $('dofCurve').setAttribute('points', pts.join(' '));
+    const b0 = blurAt(520, st.F, X), s0 = 1 / (1 + Math.pow(b0 / 1.2, 2));
+    $('dofPt').setAttribute('cx', 30 + (X - 380) / 280 * 315); $('dofPt').setAttribute('cy', 140 - s0 * 115);
+
+    // 拉桿、文字
+    let fi = 0; FS.forEach((f, i) => { if (Math.abs(f - st.F) < Math.abs(FS[fi] - st.F)) fi = i; });
+    $('dofF').value = fi; $('dofX').value = Math.round(X); $('dofE').value = st.E.toFixed(1);
+    $('dofFv').textContent = ' F' + Ft;
+    $('dofXv').textContent = Math.abs(X - 520) < 4 ? ' 對準產品' : (X < 520 ? ' 焦點偏近' : ' 焦點偏遠');
+    $('dofEv').textContent = ' ' + st.E.toFixed(1) + ' ms';
+    const bs = bg > 245 ? '過曝' : bg < 120 ? '太暗' : '剛好';
+    $('dofInfo').textContent = `白底灰度 ${bg}（${bs}）｜產品清晰度 ${Math.round(s0 * 100)}%`;
+    $('dofLock').hidden = !locked;
+  }
+
+  const STEPS = [
+    {cap:'① 光圈先開到最大 F1.4：綠色「清楚的範圍」變很窄。光圈開大，進來的光多，畫面也變亮。', dur:2600, k:{F:[5.6,1.4]}},
+    {cap:'② 慢慢來回轉對焦環，找最清楚的位置。看右邊曲線：又尖又窄，偏一點就糊，所以很容易停在正中間。', dur:6000, k:{X:[470,630,450,575,505,520]}},
+    {cap:'③ 光圈收到 F8：清楚的範圍變寬，產品高 5 mm、低 5 mm 也都清楚了。但進來的光變少，畫面變很暗。', dur:3200, k:{F:[1.4,8]}},
+    {cap:'④ 把曝光時間從 0.5 ms 調長到約 16 ms，亮度補回來。增益（Gain）盡量不動，免得雜訊變多。', dur:2800, k:{E:[0.5,16.3]}},
+    {cap:'⑤ 再確認一次對焦（收光圈時焦點可能偏一點點），沒問題就把對焦環、光圈環的固定螺絲都鎖緊。完成！', dur:2800, k:{X:[520,534,510,520]}, end:() => { locked = true; }},
+  ];
+  const ease = t => t < .5 ? 2*t*t : 1 - Math.pow(-2*t + 2, 2) / 2;
+  const interp = (keys, t, log) => {
+    const n = keys.length - 1, u = Math.min(n - 1e-9, t * n), i = Math.floor(u), f = ease(u - i);
+    const a = keys[i], b = keys[i + 1];
+    return log ? Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * f) : a + (b - a) * f;
+  };
+
+  function stop(){ if (anim){ cancelAnimationFrame(anim.raf); clearTimeout(anim.to); anim = null; } $('dofPlay').textContent = '▶ 播放示範'; }
+  function play(){
+    stop(); locked = false;
+    Object.assign(st, {F:5.6, X:470, E:0.5});
+    anim = {i:0};
+    $('dofPlay').textContent = '■ 停止';
+    runStep();
+  }
+  function runStep(){
+    if (!anim) return;
+    const s = STEPS[anim.i];
+    if (!s){ stop(); return; }
+    $('dofCap').textContent = s.cap;
+    const t0 = performance.now(), dur = reduce ? 0 : s.dur;
+    const tick = now => {
+      if (!anim) return;
+      const t = dur ? Math.min(1, (now - t0) / dur) : 1;
+      for (const p in s.k) st[p] = interp(s.k[p], t, p === 'F' || p === 'E');
+      render();
+      if (t < 1) anim.raf = requestAnimationFrame(tick);
+      else { if (s.end) s.end(); render(); anim.i++; anim.to = setTimeout(runStep, reduce ? 2600 : 900); }
+    };
+    anim.raf = requestAnimationFrame(tick);
+  }
+  $('dofPlay').addEventListener('click', () => anim ? stop() : play());
+  $('dofF').addEventListener('input', e => { stop(); locked = false; st.F = FS[+e.target.value]; render(); });
+  $('dofX').addEventListener('input', e => { stop(); locked = false; st.X = +e.target.value; render(); });
+  $('dofE').addEventListener('input', e => { stop(); st.E = +e.target.value; render(); });
+  st.F = 1.4; render();
+})();
+</script>
+</body>
+</html>

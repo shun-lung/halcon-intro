@@ -57,6 +57,7 @@ th { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .05
 .nav a, .nav span { font-size: 14px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; text-decoration: none; color: var(--ink); background: var(--surface); }
 .nav .on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
 .nav span.soon { color: var(--muted); border-style: dashed; }
+.nav a.tool { border-color: var(--do); color: var(--do); font-weight: 700; }
 .toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .toc a { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; min-width: 0; }
 .toc a b { font-family: var(--f-mono); color: var(--accent); font-size: 13px; }
@@ -133,6 +134,8 @@ svg .dot2 { fill: var(--do); }
     <a href="software.html">2 軟體開發</a>
     <a href="engineer.html">3 工程師工作</a>
     <a href="deep-learning.html">4 AI 深度學習</a>
+    <a class="tool" href="vision-tool.html">🧮 解析度工具</a>
+    <a class="tool" href="resolution-practice.html">✏️ 計算練習</a>
   </nav>
   <span class="eyebrow">HALCON 自學・第一部分</span>
   <h1>硬體串接：相機、光源、PLC、手臂怎麼接</h1>
@@ -443,6 +446,14 @@ static class H3_Calibration
       <li>量精密尺寸用<b>遠心鏡頭</b>：工件高低差不會讓尺寸變大變小。</li>
     </ul>
   </div>
+  <div class="panel">
+    <h3>想再深入：解析度與校正的完整工具</h3>
+    <ul>
+      <li><a href="calibration-sop.html">解析度與校正 SOP</a>：7 步填數字自動計算（可反推），每一步都有圖解教學。</li>
+      <li><a href="resolution-practice.html">解析度計算練習</a>：12 種題型隨機出題，自己算完才看詳解，有作業和錯題本。</li>
+      <li><a href="vision-tool.html">視覺解析度工具</a>：上班要用時，直接改數字就得到視野、相機、鏡頭、工作距離。</li>
+    </ul>
+  </div>
   <div class="qz-head">H3 測驗</div>
   <div class="qz-list" data-q="H3"></div>
 </section>
@@ -503,11 +514,268 @@ static class H4_Light
     }
 }</pre>
   </details>
+  <h3 id="h4-fmt">看懂指令格式：開頭、內容、檢查碼、結尾字元</h3>
+  <p>電腦送給光源控制器的一筆指令，就像<b>寄一封信</b>：信要有固定的寫法，對方才看得懂。一筆指令通常有 4 個部分：</p>
+  <div class="tbl"><table>
+    <thead><tr><th>部分</th><th>像寄信的</th><th>作用</th></tr></thead>
+    <tbody>
+      <tr><td><b>開頭字元</b>（Start Character / Header）</td><td>信封上「收件人」</td><td>告訴控制器「指令從這裡開始」，例如 <code>@</code>、<code>#</code></td></tr>
+      <tr><td><b>內容</b>（Data）</td><td>信的內文</td><td>真正要做的事：第幾通道、亮度多少</td></tr>
+      <tr><td><b>檢查碼</b>（Checksum）</td><td>信封上的「封口章」</td><td>讓對方確認信在路上沒有被弄壞</td></tr>
+      <tr><td><b>結尾字元</b>（Terminator / Delimiter）</td><td>信最後的「以上」</td><td>告訴控制器「我講完了，可以開始做了」</td></tr>
+    </tbody>
+  </table></div>
+  <p>用一家<b>示意用的「B 牌」</b>控制器當例子：要把<b>第 1 通道亮度設成 128</b>，B 牌手冊規定要送這一串：</p>
+  <div class="fig"><svg viewBox="0 0 760 270" role="img" aria-label="指令 @01,12868 加 CR 拆成開頭、通道、分隔、亮度、檢查碼、結尾字元">
+    <text x="380" y="26" text-anchor="middle" style="font-weight:700">要送的指令：@01,12868⏎</text>
+    <g style="font-family:var(--f-mono);font-size:20px">
+      <rect x="40"  y="50" width="58" height="52" rx="6" fill="none" stroke="var(--ai)" stroke-width="2.5"/><text x="69"  y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">@</text>
+      <rect x="106" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="135" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">0</text>
+      <rect x="172" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="201" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">1</text>
+      <rect x="238" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--muted)" stroke-width="2"/><text x="267" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">,</text>
+      <rect x="304" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="333" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">1</text>
+      <rect x="370" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="399" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">2</text>
+      <rect x="436" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--accent)" stroke-width="2.5"/><text x="465" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">8</text>
+      <rect x="502" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--do)" stroke-width="2.5"/><text x="531" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">6</text>
+      <rect x="568" y="50" width="58" height="52" rx="6" fill="none" stroke="var(--do)" stroke-width="2.5"/><text x="597" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:20px">8</text>
+      <rect x="634" y="50" width="78" height="52" rx="6" fill="color-mix(in srgb, var(--bad) 12%, var(--surface))" stroke="var(--bad)" stroke-width="2.5"/><text x="673" y="84" text-anchor="middle" style="font-family:var(--f-mono);font-size:18px">CR</text>
+    </g>
+    <g class="t-muted" style="font-family:var(--f-mono)">
+      <text x="69" y="124" text-anchor="middle" class="t-muted">40</text><text x="135" y="124" text-anchor="middle" class="t-muted">30</text><text x="201" y="124" text-anchor="middle" class="t-muted">31</text><text x="267" y="124" text-anchor="middle" class="t-muted">2C</text><text x="333" y="124" text-anchor="middle" class="t-muted">31</text><text x="399" y="124" text-anchor="middle" class="t-muted">32</text><text x="465" y="124" text-anchor="middle" class="t-muted">38</text><text x="531" y="124" text-anchor="middle" class="t-muted">36</text><text x="597" y="124" text-anchor="middle" class="t-muted">38</text><text x="673" y="124" text-anchor="middle" class="t-muted">0D</text>
+    </g>
+    <text x="26" y="124" text-anchor="end" class="t-muted">16進位</text>
+    <path class="wire" d="M42 146 v8 h54 v-8"/><text x="69" y="176" text-anchor="middle" style="fill:var(--ai);font-weight:700">開頭</text><text x="69" y="196" text-anchor="middle" class="t-muted">Start</text>
+    <path class="wire" d="M108 146 v8 h120 v-8"/><text x="168" y="176" text-anchor="middle" style="fill:var(--accent);font-weight:700">通道 01</text><text x="168" y="196" text-anchor="middle" class="t-muted">第 1 通道</text>
+    <text x="267" y="176" text-anchor="middle" class="t-muted">分隔</text>
+    <path class="wire" d="M306 146 v8 h186 v-8"/><text x="399" y="176" text-anchor="middle" style="fill:var(--accent);font-weight:700">亮度 128</text><text x="399" y="196" text-anchor="middle" class="t-muted">內容 Data</text>
+    <path class="wire" d="M504 146 v8 h120 v-8"/><text x="564" y="176" text-anchor="middle" style="fill:var(--do);font-weight:700">檢查碼 68</text><text x="564" y="196" text-anchor="middle" class="t-muted">Checksum</text>
+    <path class="wire" d="M636 146 v8 h74 v-8"/><text x="673" y="176" text-anchor="middle" style="fill:var(--bad);font-weight:700">結尾字元</text><text x="673" y="196" text-anchor="middle" class="t-muted">Terminator</text>
+    <text x="380" y="236" text-anchor="middle" class="t-muted">每一格是一個「字」，電腦實際送出去的是下面那排 16 進位數字（ASCII 碼）</text>
+    <text x="380" y="258" text-anchor="middle" class="t-muted">CR 是看不見的字（就像按 Enter），畫面上看不到，但一定要送</text>
+  </svg></div>
+
+  <h3>結尾字元：告訴控制器「我講完了」</h3>
+  <p>控制器是<b>一個字一個字</b>收的。它不知道你什麼時候講完，所以要約好一個「講完了」的記號，收到這個記號才開始執行。這個記號叫結尾字元，通常是<b>看不見的字</b>：</p>
+  <div class="fig"><svg viewBox="0 0 760 210" role="img" aria-label="沒送結尾字元控制器一直等；送了 CR 控制器才執行並回覆">
+    <text x="20" y="34" style="fill:var(--bad);font-weight:700">✗ 沒送結尾字元</text>
+    <rect class="box" x="20" y="48" width="260" height="46" rx="6"/><text x="150" y="78" text-anchor="middle" style="font-family:var(--f-mono);font-size:18px">@01,12868</text>
+    <rect x="290" y="48" width="70" height="46" rx="6" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="6 4"/><text x="325" y="78" text-anchor="middle" class="t-muted">？</text>
+    <path class="wire" d="M372 71 H420"/><polygon points="420,71 410,65 410,77" fill="var(--muted)"/>
+    <text x="432" y="66">控制器：「還沒講完嗎？我再等等…」</text>
+    <text x="432" y="88" class="t-muted">一直等 → 程式這邊 1 秒後逾時（Timeout），燈也沒變</text>
+
+    <text x="20" y="134" style="fill:var(--di);font-weight:700">✓ 有送結尾字元</text>
+    <rect class="box" x="20" y="148" width="260" height="46" rx="6"/><text x="150" y="178" text-anchor="middle" style="font-family:var(--f-mono);font-size:18px">@01,12868</text>
+    <rect x="290" y="148" width="70" height="46" rx="6" fill="color-mix(in srgb, var(--bad) 12%, var(--surface))" stroke="var(--bad)" stroke-width="2.5"/><text x="325" y="178" text-anchor="middle" style="font-family:var(--f-mono)">CR</text>
+    <path class="wire-acc" d="M372 171 H420"/><polygon points="420,171 410,165 410,177" fill="var(--accent)"/>
+    <text x="432" y="166">控制器：「收到 CR，講完了！」</text>
+    <text x="432" y="188" class="t-muted">檢查 → 把燈調到 128 → 回覆 @01,OK67⏎</text>
+  </svg></div>
+  <div class="tbl"><table>
+    <thead><tr><th>常見結尾字元</th><th>手冊上可能寫成</th><th>16 進位</th><th>C# 寫法</th></tr></thead>
+    <tbody>
+      <tr><td>CR（歸位 Carriage Return）</td><td><code>&lt;CR&gt;</code>、<code>0x0D</code>、<code>\r</code></td><td>0D</td><td><code>"\r"</code></td></tr>
+      <tr><td>LF（換行 Line Feed）</td><td><code>&lt;LF&gt;</code>、<code>0x0A</code>、<code>\n</code></td><td>0A</td><td><code>"\n"</code></td></tr>
+      <tr><td>CR + LF（兩個一起）</td><td><code>&lt;CR&gt;&lt;LF&gt;</code>、<code>0x0D 0x0A</code></td><td>0D 0A</td><td><code>"\r\n"</code></td></tr>
+      <tr><td>其他自訂的</td><td>例如 <code>ETX</code>（0x03）、<code>#</code></td><td>照手冊</td><td>照手冊</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">「每家不同」的意思：A 牌要 CR、B 牌要 CR+LF、C 牌可能根本不用。送錯了，控制器不是一直等，就是把指令當成錯的丟掉。所以結尾字元錯了，最常見的症狀就是<b>沒回覆（逾時）</b>，跟鮑率錯了的症狀一樣，很容易找錯方向。</p>
+
+  <h3>檢查碼：確認指令在路上沒被弄壞</h3>
+  <p>工廠裡馬達、變頻器很多，電線上會有<b>雜訊</b>（Noise），偶爾會把一個字變成別的字。如果 <code>128</code> 被弄成 <code>198</code>，燈就會突然變很亮。檢查碼就是防這個：</p>
+  <div class="fig"><svg viewBox="0 0 760 240" role="img" aria-label="電腦算出檢查碼 68，雜訊把 128 變 198，控制器自己算出 6F 和 68 不同，丟掉不執行">
+    <rect class="box-acc" x="20" y="40" width="190" height="120" rx="8"/>
+    <text x="115" y="66" text-anchor="middle" style="font-weight:700">電腦（送的人）</text>
+    <text x="115" y="96" text-anchor="middle" style="font-family:var(--f-mono)">@01,128</text>
+    <text x="115" y="122" text-anchor="middle" class="t-muted">自己先算檢查碼</text>
+    <text x="115" y="146" text-anchor="middle" style="fill:var(--do);font-weight:700">= 68，附在後面</text>
+    <path class="wire" d="M210 100 H550"/><polygon points="550,100 540,94 540,106" fill="var(--muted)"/>
+    <text x="300" y="88" text-anchor="middle" class="t-muted">送出 @01,12868⏎</text>
+    <polygon points="380,72 368,100 380,100 370,128 396,94 383,94 392,72" fill="var(--do)"/>
+    <text x="388" y="148" text-anchor="middle" style="fill:var(--do);font-weight:700">雜訊（Noise）</text>
+    <text x="470" y="88" text-anchor="middle" class="t-muted">變成 @01,19868⏎</text>
+    <rect class="box" x="560" y="40" width="190" height="120" rx="8"/>
+    <text x="655" y="66" text-anchor="middle" style="font-weight:700">控制器（收的人）</text>
+    <text x="655" y="96" text-anchor="middle" style="font-family:var(--f-mono)">收到 @01,198</text>
+    <text x="655" y="122" text-anchor="middle" class="t-muted">自己再算一次 = 6F</text>
+    <text x="655" y="146" text-anchor="middle" style="fill:var(--bad);font-weight:700">6F ≠ 68 → 丟掉</text>
+    <text x="380" y="196" text-anchor="middle">兩邊用<tspan style="font-weight:700">同一個算法</tspan>算，算出來一樣 = 沒壞，才執行；不一樣 = 壞了，不執行</text>
+    <text x="380" y="222" text-anchor="middle" class="t-muted">所以燈不會突然亮到 198。電腦等不到正確回覆，就知道要重送一次</text>
+  </svg></div>
+
+  <p><b>檢查碼怎麼算？</b>最常見的叫<b>加總法</b>（Sum）。電腦裡每個字都有一個編號，叫 <b>ASCII 碼</b>，例如 <code>@</code> 是 64、<code>0</code> 是 48。把內容每個字的編號加起來：</p>
+  <div class="tbl"><table>
+    <thead><tr><th>字</th><th>@</th><th>0</th><th>1</th><th>,</th><th>1</th><th>2</th><th>8</th><th>合計</th></tr></thead>
+    <tbody>
+      <tr><td>編號（ASCII 碼，10 進位）</td><td>64</td><td>48</td><td>49</td><td>44</td><td>49</td><td>50</td><td>56</td><td><b>360</b></td></tr>
+    </tbody>
+  </table></div>
+  <ol>
+    <li><b>加起來</b>：64 + 48 + 49 + 44 + 49 + 50 + 56 = <b>360</b>。</li>
+    <li><b>只留 0～255</b>：檢查碼只有 1 個位元組（Byte），只能放 0～255 共 256 種。超過就扣 256，像時鐘 13 點就是 1 點：360 − 256 = <b>104</b>。（程式寫 <code>360 &amp; 0xFF</code>，意思一樣。）</li>
+    <li><b>寫成 16 進位</b>：16 進位是「逢 16 進 1」，用 0～9 再加 A～F（A=10…F=15）。104 = 6 × 16 + 8，所以寫成 <b>68</b>。</li>
+    <li><b>附在內容後面</b>：<code>@01,128</code> + <code>68</code> + 結尾字元 CR。</li>
+  </ol>
+  <p class="muted">算法也是「每家不同」：有的用加總法，有的用 <b>XOR 法</b>（互斥或，手冊上常寫 BCC 或 XOR，同一串算出來是 56）；有的連開頭 <code>@</code> 一起算，有的不算；有的寫成兩個字 <code>68</code>，有的直接送一個位元組 0x68。有的牌子乾脆沒有檢查碼。這些全部要看手冊。</p>
+
+  <h3>同一件事，三家寫法完全不一樣</h3>
+  <p>都是「第 1 通道亮度設成 128」（以下是示意，不是真實品牌）：</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>要送的東西</th><th>檢查碼</th><th>結尾字元</th></tr></thead>
+    <tbody>
+      <tr><td>A 牌</td><td><code>#1,128</code></td><td>沒有</td><td>CR + LF</td></tr>
+      <tr><td>B 牌（上面的例子）</td><td><code>@01,128</code> + <code>68</code></td><td>加總法</td><td>CR</td></tr>
+      <tr><td>C 牌</td><td>位元組 <code>AA 01 80 81 55</code>（不是文字）</td><td>XOR 法：01 XOR 80 = 81</td><td>固定位元組 55</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">C 牌這種送的是「數字」不是「字」，序列埠工具要切到 HEX 模式（16 進位）才送得對。</p>
+
+  <h3>手冊上要找哪幾個字</h3>
+  <div class="tbl"><table>
+    <thead><tr><th>你要知道的</th><th>手冊上常見寫法</th></tr></thead>
+    <tbody>
+      <tr><td>通訊設定</td><td>鮑率（Baud Rate）9600、資料位元 8、同位元 None、停止位元 1（常寫成 9600, 8, N, 1）</td></tr>
+      <tr><td>指令長什麼樣</td><td>通訊格式、Command Format、Protocol、指令一覽</td></tr>
+      <tr><td>檢查碼</td><td>Checksum、SUM、BCC、XOR、CRC</td></tr>
+      <tr><td>結尾字元</td><td>Terminator、Delimiter、<code>&lt;CR&gt;</code>、0x0D</td></tr>
+      <tr><td><b>範例指令（最重要）</b></td><td>Example。直接照抄範例，連檢查碼都算好了，最不會錯</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>「先用序列埠工具手動試通」是什麼意思</h3>
+  <p><b>序列埠工具</b>（Serial Terminal）是一個小程式：選好 COM 號、鮑率，打字送出去，畫面直接顯示控制器回了什麼。<b>先用它手動送一次，確認通了，再寫 C#</b>。這樣如果 C# 不通，就知道是程式寫錯，不是接線或指令格式錯。</p>
+  <div class="fig"><svg viewBox="0 0 760 330" role="img" aria-label="序列埠工具示意畫面：設定 COM3 9600 8N1，送出 @01,12868 加 CR，收到 @01,OK67">
+    <rect class="box" x="20" y="16" width="720" height="300" rx="10"/>
+    <rect x="20" y="16" width="720" height="34" rx="10" fill="var(--win-bar)"/>
+    <text x="40" y="39" style="font-weight:700">序列埠工具（示意畫面，每套軟體長得不一樣）</text>
+    <text x="40" y="82">① 連接埠</text><rect class="box" x="114" y="64" width="80" height="28" rx="4"/><text x="124" y="83" style="font-family:var(--f-mono)">COM3 ▾</text>
+    <text x="210" y="82">鮑率</text><rect class="box" x="248" y="64" width="80" height="28" rx="4"/><text x="258" y="83" style="font-family:var(--f-mono)">9600 ▾</text>
+    <text x="344" y="82" style="font-family:var(--f-mono)">8 / N / 1</text>
+    <rect class="box-acc" x="440" y="62" width="80" height="32" rx="6"/><text x="480" y="83" text-anchor="middle">開啟</text>
+    <text x="540" y="82" class="t-muted">← 要和手冊一模一樣</text>
+
+    <rect x="40" y="108" width="680" height="96" rx="6" fill="var(--field)" stroke="var(--line)"/>
+    <text x="52" y="130" class="t-muted">④ 收到的（接收區）</text>
+    <text x="52" y="160" style="font-family:var(--f-mono);fill:var(--muted)">[送] @01,12868&lt;CR&gt;</text>
+    <text x="52" y="188" style="font-family:var(--f-mono);fill:var(--accent);font-weight:700">[收] @01,OK67&lt;CR&gt;</text>
+    <text x="420" y="188" style="fill:var(--di);font-weight:700">← 有回覆、燈也變了 = 通了 ✓</text>
+
+    <text x="40" y="236">② 要送的字</text><rect class="box" x="130" y="218" width="300" height="30" rx="4"/><text x="142" y="238" style="font-family:var(--f-mono)">@01,12868</text>
+    <rect class="box-acc" x="446" y="216" width="80" height="34" rx="6"/><text x="486" y="238" text-anchor="middle">送出</text>
+    <text x="40" y="282">③ 結尾</text>
+    <rect x="100" y="268" width="16" height="16" rx="3" fill="var(--accent)"/><text x="108" y="281" text-anchor="middle" style="fill:#fff;font-size:12px">✓</text><text x="124" y="282">加 CR</text>
+    <rect x="190" y="268" width="16" height="16" rx="3" fill="none" stroke="var(--muted)"/><text x="214" y="282">加 LF</text>
+    <rect x="280" y="268" width="16" height="16" rx="3" fill="none" stroke="var(--muted)"/><text x="304" y="282">HEX 模式（送 16 進位）</text>
+    <text x="510" y="282" class="t-muted">← 照手冊勾結尾字元</text>
+  </svg></div>
+  <ol>
+    <li><b>設定</b>：COM 號、鮑率、8 / N / 1 照手冊選好，按「開啟」。</li>
+    <li><b>抄一筆最簡單的指令</b>：從手冊的範例照抄（例如設亮度或查版本），檢查碼用範例的，或照上面手算。</li>
+    <li><b>勾結尾字元</b>：手冊寫 CR 就只勾 CR，寫 CR+LF 就兩個都勾。</li>
+    <li><b>送出，看兩件事</b>：接收區有沒有回覆？燈的亮度有沒有變？</li>
+    <li><b>通了才寫 C#</b>：C# 送出去的 16 進位，要跟工具送的<b>一模一樣</b>（下面範例的 <code>ToHex</code> 就是印出來比對用的）。</li>
+  </ol>
+  <div class="tbl"><table>
+    <thead><tr><th>工具試的結果</th><th>代表</th></tr></thead>
+    <tbody>
+      <tr><td>完全沒回覆</td><td>先查 COM 號、鮑率、TX/RX；都對的話，換查結尾字元</td></tr>
+      <tr><td>有回覆，但回的是錯誤（例如 <code>ERR</code>、<code>NG</code>）</td><td>線是通的！是指令內容或檢查碼錯了，對照手冊範例</td></tr>
+      <tr><td>回覆是亂碼</td><td>鮑率不一樣（兩邊講話速度不同）</td></tr>
+      <tr><td>工具通、C# 不通</td><td>比對 C# 印出的 16 進位和工具送的差在哪；常見是多送一次結尾字元（用了 <code>WriteLine</code>）</td></tr>
+    </tbody>
+  </table></div>
+
+  <details class="codebox" open><summary>C# 範例：組指令（加檢查碼、結尾字元）→ 送出 → 檢查回覆</summary>
+<div class="file">Hardware/H4b_指令格式.cs</div><pre class="code"><span class="cm">// H4b 光源指令格式：開頭字元 + 內容 + 檢查碼 + 結尾字元</span>
+<span class="cm">// 注意：這裡用的是「示意用的 B 牌」格式，真的控制器一定要照你們那台的手冊改</span>
+<span class="cm">//   B 牌規則：@ + 通道兩位數 + , + 亮度 + 檢查碼（加總法、兩位 16 進位）+ CR</span>
+<span class="cm">//   例：第 1 通道亮度 128 → "@01,128" + "68" + CR → @01,12868&lt;CR&gt;</span>
+using System;
+using System.IO.Ports;
+using System.Text;
+
+static class H4b_Command
+{
+    public static void Run()
+    {
+        <span class="cm">// ① 先不接控制器，只看組出來的指令對不對（跟手冊範例比一比）</span>
+        string cmd = BuildCommand(1, 128);
+        Console.WriteLine("看得到的字：" + Show(cmd));   <span class="cm">// @01,12868&lt;CR&gt;</span>
+        Console.WriteLine("實際送的位元組：" + ToHex(cmd)); <span class="cm">// 40 30 31 2C 31 32 38 36 38 0D</span>
+        Console.WriteLine("XOR 法算的話：" + XorChecksum("@01,128"));  <span class="cm">// 56（另一種常見算法）</span>
+
+        <span class="cm">// ② 真的送出去</span>
+        using var port = new SerialPort("COM3", 9600, Parity.None, 8, StopBits.One);
+        port.ReadTimeout = 1000;
+        port.NewLine = "\r";        <span class="cm">// 結尾字元：這家是 CR（手冊上寫 &lt;CR&gt;、0x0D 或 \r）</span>
+        port.Open();
+        port.DiscardInBuffer();     <span class="cm">// 清掉舊回覆</span>
+        port.Write(cmd);            <span class="cm">// cmd 最後已經有 \r，所以用 Write，不要用 WriteLine（會多加一次）</span>
+
+        <span class="cm">// ③ 讀回覆，並檢查回覆的檢查碼</span>
+        try
+        {
+            string reply = port.ReadLine();      <span class="cm">// 一直讀到 \r 為止，\r 本身不會留在 reply 裡</span>
+            if (CheckReply(reply))
+                Console.WriteLine("回覆：" + reply + "  ✓ 檢查碼對");
+            else
+                Console.WriteLine("回覆：" + reply + "  ✗ 檢查碼不對：線路有雜訊，丟掉這筆、重送一次");
+        }
+        catch (TimeoutException)
+        {
+            Console.WriteLine("✗ 沒回覆：COM 號、鮑率都對的話，多半是結尾字元或檢查碼錯了，控制器還在等或把指令丟掉了");
+        }
+    }
+
+    <span class="cm">// 組指令：內容 + 檢查碼 + 結尾字元</span>
+    public static string BuildCommand(int channel, int value)
+    {
+        value = Math.Clamp(value, 0, 255);
+        string body = $"@{channel:00},{value}";  <span class="cm">// "@01,128"（{channel:00} = 補成兩位數）</span>
+        string check = SumChecksum(body);          <span class="cm">// "68"</span>
+        return body + check + "\r";                <span class="cm">// "@01,12868\r"</span>
+    }
+
+    <span class="cm">// 加總法：每個字的編號（ASCII 碼）全部加起來，只留最後一個位元組（0～255），寫成兩位 16 進位</span>
+    public static string SumChecksum(string text)
+    {
+        int total = 0;
+        foreach (char c in text)
+            total += c;                 <span class="cm">// '@'=64、'0'=48、'1'=49 …… 全部加起來 = 360</span>
+        int last = total &amp; 0xFF;        <span class="cm">// &amp; 0xFF = 只留 0～255：360 − 256 = 104</span>
+        return last.ToString("X2");     <span class="cm">// 104 寫成兩位 16 進位 = "68"</span>
+    }
+
+    <span class="cm">// XOR 法（互斥或）：另一種常見算法，手冊常叫 BCC 或 XOR</span>
+    public static string XorChecksum(string text)
+    {
+        int x = 0;
+        foreach (char c in text)
+            x ^= c;                     <span class="cm">// ^ = XOR：一個一個疊上去</span>
+        return x.ToString("X2");        <span class="cm">// "@01,128" → "56"</span>
+    }
+
+    <span class="cm">// 檢查回覆：B 牌回覆最後兩個字是檢查碼，例 "@01,OK67"</span>
+    public static bool CheckReply(string reply)
+    {
+        if (reply.Length &lt; 3) return false;
+        string body = reply[..^2];      <span class="cm">// 去掉最後 2 個字 → "@01,OK"</span>
+        string got = reply[^2..];       <span class="cm">// 最後 2 個字     → "67"</span>
+        return SumChecksum(body) == got;  <span class="cm">// 自己算一次，跟收到的比</span>
+    }
+
+    <span class="cm">// 除錯用：把看不見的結尾字元顯示出來、把每個字轉成 16 進位</span>
+    public static string Show(string s) =&gt; s.Replace("\r", "&lt;CR&gt;").Replace("\n", "&lt;LF&gt;");
+    public static string ToHex(string s) =&gt; BitConverter.ToString(Encoding.ASCII.GetBytes(s)).Replace("-", " ");
+}</pre>
+  </details>
+  <p class="muted">這段程式用假的序列埠實際跑過：算出來的檢查碼是 68、XOR 法是 56，回覆 <code>@01,OK67</code> 檢查通過，被雜訊改成 198 時算出 6F 會被擋下。接真的控制器時，記得把格式改成你們那台的手冊。</p>
   <div class="warn"><b>常見坑</b>
     <ul>
       <li>沒回覆（逾時）：COM 號錯、鮑率不一致、TX/RX 沒交叉。</li>
       <li>USB 轉 RS-232 線拔掉再插，COM 號可能變。程式啟動時要能重新選。</li>
-      <li>指令格式（含檢查碼、結尾字元）每家不同，一定要照手冊，先用序列埠工具手動試通。</li>
+      <li>指令格式（含檢查碼、結尾字元）每家不同，一定要照手冊，先用序列埠工具手動試通。看不懂這句，見上面<a href="#h4-fmt">「看懂指令格式」</a>。</li>
     </ul>
   </div>
   <div class="qz-head">H4 測驗</div>
@@ -648,6 +916,9 @@ static class H5_Trigger
   <details class="codebox" open><summary>C# 範例：NModbus 交握＋拍照檢測</summary>
 <div class="file">Hardware/H6_PLC交握.cs</div><pre class="code"><span class="cm">// H6 PLC 交握：PLC 說「拍」→ 電腦回「忙碌」→ 拍照檢測 → 回「OK/NG」和「完成」→ PLC 收回「拍」→ 電腦清掉「完成」</span>
 <span class="cm">// 位址表要和 PLC 工程師對好（這裡用 Modbus 線圈 00001～00005）</span>
+<span class="cm">// WriteMultipleCoils(站號, 起始位址, 一串 true/false)：從「起始位址」開始，一次寫好幾個「連續」的線圈</span>
+<span class="cm">//   好處：一筆指令、同一瞬間一起變，PLC 不會看到「寫到一半」的狀態</span>
+<span class="cm">//   前提：這幾個點在位址表上必須是連號（00002、00003、00004…），中間不能跳號</span>
 using System;
 using System.Net.Sockets;
 using System.Threading;
@@ -656,6 +927,7 @@ using NModbus;
 
 static class H6_PlcHandshake
 {
+    <span class="cm">// 程式從 0 數，位址表從 1 數：程式的 0 = 位址表的 00001</span>
     const ushort Trigger = 0;  <span class="cm">// PLC 寫：工件到位，請拍照</span>
     const ushort Busy = 1;     <span class="cm">// 電腦寫：檢測中</span>
     const ushort Done = 2;     <span class="cm">// 電腦寫：檢測完成，結果可以讀了</span>
@@ -673,7 +945,10 @@ static class H6_PlcHandshake
             -1, "default", -1, "false", "default", "default", 0, -1, out HTuple acq);
         try
         {
-            plc.WriteMultipleCoils(Unit, Busy, new[] { false, false, false, false });  <span class="cm">// 開機先清乾淨</span>
+            <span class="cm">// 開機先清乾淨：從 Busy（00002）開始連寫 4 個 → 00002 Busy、00003 Done、00004 OK、00005 NG 全部寫 0</span>
+            <span class="cm">// 為什麼：上次程式如果當掉，可能留下 Done=1 或 OK=1，PLC 會以為「有新結果」而放行工件</span>
+            <span class="cm">// 為什麼用一次寫 4 個：一筆指令就清完，不會清到一半</span>
+            plc.WriteMultipleCoils(Unit, Busy, new[] { false, false, false, false });
             bool last = false;
             while (true)
             {
@@ -688,8 +963,13 @@ static class H6_PlcHandshake
                     image.Dispose();
 
                     <span class="cm">// ② 先寫結果，最後才寫 Done；順序反了，PLC 可能讀到上一次的結果</span>
+                    <span class="cm">// 從 OK（00004）開始連寫 2 個 → 00004 OK = good、00005 NG = !good（剛好相反）</span>
+                    <span class="cm">// 為什麼一起寫：OK、NG 永遠只會有一個是 1；分兩次寫，中間會有一瞬間兩個都 1 或都 0</span>
                     plc.WriteMultipleCoils(Unit, Ok, new[] { good, !good });
-                    plc.WriteMultipleCoils(Unit, Busy, new[] { false, true });  <span class="cm">// Busy=0、Done=1</span>
+                    <span class="cm">// 從 Busy（00002）開始連寫 2 個 → 00002 Busy = 0、00003 Done = 1，同一瞬間換手</span>
+                    <span class="cm">// 為什麼一起寫：分兩次的話，中間會有「Busy=0 但 Done 還是 0」的空檔，PLC 可能以為電腦沒在做</span>
+                    <span class="cm">// 為什麼放在寫結果之後：Done=1 代表「結果可以讀了」，一定要結果先寫好</span>
+                    plc.WriteMultipleCoils(Unit, Busy, new[] { false, true });
                     Console.WriteLine(good ? "OK" : "NG");
                 }
                 <span class="cm">// ③ PLC 收回 Trigger，代表它讀完了，電腦就把 Done 清掉，準備下一個</span>
@@ -716,6 +996,78 @@ static class H6_PlcHandshake
     }
 }</pre>
   </details>
+  <h3 id="h6-align">怎麼和 PLC 工程師對點（他不看程式也沒關係）</h3>
+  <p>上面的位址表不是你自己決定的，要和 PLC 工程師一起訂。<b>他不看 C#，他看的是「點位表」和「時序圖」</b>（就是上面那張波形圖）。所以你的工作，是把程式翻成這兩樣東西，帶去跟他一格一格對。照下面 4 步做：</p>
+  <div class="fig"><svg viewBox="0 0 760 200" role="img" aria-label="對點 4 步：準備對點表和時序圖、開會問 8 題、用測試工具一點一點對、寫上版本各留一份，最後才接 C# 程式">
+    <rect class="box-acc" x="10" y="40" width="160" height="100" rx="10"/>
+    <text x="90" y="72" text-anchor="middle" class="t-acc">① 準備</text>
+    <text x="90" y="98" text-anchor="middle">對點表</text><text x="90" y="120" text-anchor="middle">＋時序圖</text>
+    <path class="wire-acc" d="M172 90 H196"/><polygon points="204,90 194,84 194,96" fill="var(--accent)"/>
+    <rect class="box-acc" x="206" y="40" width="160" height="100" rx="10"/>
+    <text x="286" y="72" text-anchor="middle" class="t-acc">② 開會</text>
+    <text x="286" y="98" text-anchor="middle">照順序問</text><text x="286" y="120" text-anchor="middle">8 個問題</text>
+    <path class="wire-acc" d="M368 90 H392"/><polygon points="400,90 390,84 390,96" fill="var(--accent)"/>
+    <rect class="box-acc" x="402" y="40" width="160" height="100" rx="10"/>
+    <text x="482" y="72" text-anchor="middle" class="t-acc">③ 實際對</text>
+    <text x="482" y="98" text-anchor="middle">測試工具</text><text x="482" y="120" text-anchor="middle">一點一點打勾</text>
+    <path class="wire-acc" d="M564 90 H588"/><polygon points="596,90 586,84 586,96" fill="var(--accent)"/>
+    <rect class="box-acc" x="598" y="40" width="152" height="100" rx="10"/>
+    <text x="674" y="72" text-anchor="middle" class="t-acc">④ 留紀錄</text>
+    <text x="674" y="98" text-anchor="middle">寫版本日期</text><text x="674" y="120" text-anchor="middle">兩邊各一份</text>
+    <text x="380" y="180" text-anchor="middle" class="t-muted">4 步都做完，才換成你的 C# 程式。工具通、程式不通 → 就知道是程式的問題</text>
+  </svg></div>
+
+  <p><b>① 準備：</b>把程式裡的點整理成一張表，左半邊你先填，右半邊「PLC 內部位址」留給他填。表格可以直接用 <a href="plc-points-sheet.html">可列印的對點表</a>，開會時帶去手寫。</p>
+
+  <p><b>② 開會：照順序問這 8 題</b></p>
+  <div class="tbl"><table>
+    <thead><tr><th>#</th><th>要問什麼</th><th>為什麼要問</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>PLC 廠牌型號？支援 Modbus TCP 嗎？IP、Port（通常 502）、站號（Unit ID）？</td><td>程式第一行 <code>new TcpClient(IP, 502)</code> 和 <code>Unit</code> 就要用到</td></tr>
+      <tr><td>2</td><td>這 5 個點在 PLC 裡是哪個位址（例如 M 點），對應 Modbus 哪一格？</td><td>各家廠牌對法不同，要請他查他那台的手冊</td></tr>
+      <tr><td>3</td><td>他說的 00001，在工具裡是第 0 格還是第 1 格？</td><td>最常見的坑：程式從 0 數，位址表從 1 數</td></tr>
+      <tr><td>4</td><td>電腦要寫的 4 個點（Busy、Done、OK、NG）能不能排成連號？</td><td><code>WriteMultipleCoils</code> 一次寫連續好幾格，跳號就會寫錯位置</td></tr>
+      <tr><td>5</td><td>Trigger 送出後，多久沒等到 Done 算逾時？逾時他怎麼處理？</td><td>電腦當機時，PLC 不能一直傻等</td></tr>
+      <tr><td>6</td><td>NG 時他要做什麼（例如剔除）？OK、NG 都是 0 算什麼？</td><td>確認結果怎麼被用，避免「沒結果」被當成良品</td></tr>
+      <tr><td>7</td><td>網路斷了或電腦當機，他怎麼發現？要不要加心跳計數器？</td><td>和 SCADA 一樣：數字不跳就知道斷線</td></tr>
+      <tr><td>8</td><td>開機時，誰先把訊號清成 0？</td><td>程式開機會先清 00002～00005，要讓他知道</td></tr>
+    </tbody>
+  </table></div>
+
+  <p><b>③ 實際對：</b>先不用 C#，用 Modbus 測試工具連上 PLC，兩個方向各對一次：</p>
+  <div class="fig"><svg viewBox="0 0 760 230" role="img" aria-label="他寫你看：PLC 工程師把 Trigger 設 1，你在測試工具看到 00001 變 1；你寫他看：你在工具把 00002 寫 1，他在 PLC 監看畫面看到 Busy 亮">
+    <rect class="box" x="20" y="30" width="250" height="160" rx="10"/>
+    <text x="145" y="58" text-anchor="middle" style="font-weight:700">PLC 監看畫面</text>
+    <text x="145" y="80" text-anchor="middle" class="t-muted">（PLC 工程師的電腦）</text>
+    <text x="50" y="118">Trigger</text><circle cx="230" cy="113" r="11" fill="var(--do)"/>
+    <text x="50" y="160">Busy</text><circle cx="230" cy="155" r="11" fill="var(--ai)"/>
+    <rect class="box" x="490" y="30" width="250" height="160" rx="10"/>
+    <text x="615" y="58" text-anchor="middle" style="font-weight:700">Modbus 測試工具</text>
+    <text x="615" y="80" text-anchor="middle" class="t-muted">（你的電腦）</text>
+    <text x="520" y="118" style="font-family:var(--f-mono)">00001 = 1</text><circle cx="700" cy="113" r="11" fill="var(--do)"/>
+    <text x="520" y="160" style="font-family:var(--f-mono)">00002 = 1</text><circle cx="700" cy="155" r="11" fill="var(--ai)"/>
+    <path class="wire" d="M282 113 H478" stroke="var(--do)"/><polygon points="486,113 476,107 476,119" fill="var(--do)"/>
+    <text x="380" y="104" text-anchor="middle" style="fill:var(--do);font-weight:700">他寫、你看</text>
+    <path class="wire" d="M478 155 H282" stroke="var(--ai)"/><polygon points="274,155 284,149 284,161" fill="var(--ai)"/>
+    <text x="380" y="146" text-anchor="middle" style="fill:var(--ai);font-weight:700">你寫、他看</text>
+    <text x="380" y="216" text-anchor="middle" class="t-muted">每對好一點，就在對點表上打勾；5 點都對完，再用假結果把整個交握跑一遍</text>
+  </svg></div>
+  <ol>
+    <li><b>他寫、你看</b>（PLC → 電腦的點，例如 Trigger）：請他在 PLC 上把 Trigger 設成 1，你在工具上確認 00001 變成 1。</li>
+    <li><b>你寫、他看</b>（電腦 → PLC 的點，例如 Busy、Done、OK、NG）：你在工具上把 00002 寫成 1，請他在監看畫面確認 Busy 亮了。其他 3 點照做。</li>
+    <li><b>跑一次完整流程</b>：不接相機，你在工具上照時序圖手動寫 Busy → OK → Done，看他那邊有沒有照預期放行或剔除。</li>
+    <li><b>最後才換 C# 程式</b>：跑 10 次以上，結果都和工具時一樣才算完成。</li>
+  </ol>
+
+  <p><b>④ 留紀錄：</b>對點表寫上<b>版本和日期</b>，兩邊簽名、各留一份。之後只要改位址，就改表、改版本，不要只用口頭講。</p>
+  <div class="panel">
+    <h3>溝通小技巧</h3>
+    <ul>
+      <li>用他的話講：「線圈」「M 點」「這個點什麼時候亮、什麼時候滅」。</li>
+      <li>指著時序圖講流程，不要給他看程式碼。</li>
+      <li>每個點都問兩件事：<b>誰寫</b>、<b>什麼時候變 1、什麼時候變 0</b>。</li>
+    </ul>
+  </div>
   <div class="warn"><b>常見坑</b>
     <ul>
       <li>同一個工件判兩次：用「Trigger 一直是 1」當條件，而不是「從 0 變 1」。</li>
@@ -939,7 +1291,13 @@ var QUIZ = {
     { q: '送指令給光源控制器一直逾時沒回覆，最可能是？', o: ['鮑率設定和控制器不一致', '曝光時間太短', '顯卡太舊', 'HALCON 沒授權'], a: 0,
       e: '鮑率、COM 號、TX/RX 接法是 RS-232 不通的三大原因。光源控制器和 HALCON 授權無關。' },
     { q: '為什麼產線常用「頻閃」而不是「常亮」？', o: ['頻閃比較便宜', '工件在移動時，短時間強光可以拍清楚，光源也比較耐用', '頻閃不需要接線', 'HALCON 只支援頻閃'], a: 1,
-      e: '光只在曝光那幾毫秒亮，移動中的工件比較不會糊，光源發熱少、壽命長。' }
+      e: '光只在曝光那幾毫秒亮，移動中的工件比較不會糊，光源發熱少、壽命長。' },
+    { q: 'COM 號、鮑率、接線都確認過，指令送出去控制器還是不回覆，接下來最該查？', o: ['相機的曝光時間', '結尾字元（例如手冊要 CR，你沒送）', '螢幕解析度', '鏡頭焦距'], a: 1,
+      e: '控制器收到結尾字元才知道「講完了」。沒送或送錯，它會一直等，程式這邊就是逾時。' },
+    { q: '「@01,128」用加總法算檢查碼，每個字的 ASCII 碼加起來是 360，檢查碼是？（只留 0～255，寫成兩位 16 進位）', o: ['360', '104', '68', 'FF'], a: 2,
+      e: '360 − 256 = 104；104 = 6 × 16 + 8，16 進位寫成 68。' },
+    { q: '序列埠工具送指令後，收到控制器回覆「ERR」，代表？', o: ['線完全不通', '線是通的，是指令內容或檢查碼不對', '鮑率一定錯了', '控制器壞了'], a: 1,
+      e: '能回 ERR 表示雙方講得到話了。再對照手冊範例，檢查指令格式和檢查碼。' }
   ],
   H5: [
     { q: '<code>TriggerActivation</code> 設成 <code>RisingEdge</code>，意思是？', o: ['訊號一直是 1 就一直拍', '訊號從 0 變 1 那一瞬間拍一張', '訊號從 1 變 0 時拍', '每秒固定拍一張'], a: 1,
@@ -950,6 +1308,10 @@ var QUIZ = {
       e: '軟體觸發走的是同一套觸發流程，很適合在辦公室先把程式測好。' }
   ],
   H6: [
+    { q: '和 PLC 工程師對位址表時，他看不懂 C#，最好拿什麼給他看？', o: ['C# 程式碼', '點位表＋時序圖', 'HALCON 的範例程式', '相機規格書'], a: 1,
+      e: 'PLC 工程師天天看點位表和波形圖。把程式翻成「哪一格、誰寫、什麼時候變 1 / 變 0」，他就能對。' },
+    { q: '為什麼要請 PLC 工程師把 Busy、Done、OK、NG 排成連號？', o: ['比較好看', '程式用 WriteMultipleCoils 從起始位址一次寫連續好幾格，跳號會寫錯位置', 'PLC 規定一定要連號', 'Modbus 不支援跳號'], a: 1,
+      e: '一次寫好幾格，可以讓幾個點同一瞬間一起變；前提是位址連在一起。' },
     { q: '電腦應該在什麼時候開始拍照？', o: ['Trigger 是 1 的時候，每次輪詢都拍', 'Trigger 從 0 變 1 的那一刻', 'Done 變 1 的時候', '程式一啟動就一直拍'], a: 1,
       e: 'Trigger 會維持 1 一段時間，用「是 1」當條件會一個工件拍好幾次。' },
     { q: '寫 OK／NG 和 Done 的順序應該是？', o: ['先寫 Done，再寫結果', '先寫結果，最後才寫 Done', '同時寫，順序無所謂', '只寫 Done 就好'], a: 1,

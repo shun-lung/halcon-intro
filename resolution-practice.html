@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>解析度計算練習</title>
+<style>
+/* 版面延續《SCADA 入門圖解》《C# 接 PLC 實戰》的手冊風格 */
+:root {
+  --bg: #f2f4f3; --surface: #ffffff; --ink: #17201c; --muted: #56635d; --line: #cdd6d1;
+  --accent: #0f6b5c; --win-bar: #e3e8e5; --field: #f7f9f8;
+  --di: #2b8a4b; --do: #b9720c; --ai: #2a68ad; --ao: #8648b4; --bad: #c0392b;
+  --f-hand: "LXGW WenKai TC", "Kaiti TC", "STKaiti", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 64px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-family: var(--f-hand); font-size: clamp(30px, 5vw, 44px); }
+h2 { font-family: var(--f-hand); font-size: clamp(24px, 3.6vw, 30px); }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 65ch; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 70px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+.lead { color: var(--muted); font-size: 17px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .92em; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); padding: 1px 6px; border-radius: 4px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .05em; white-space: nowrap; }
+.answer { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 0 12px 12px 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.warn { border: 1.5px dashed var(--bad); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--bad) 6%, var(--surface)); font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.warn > b { color: var(--bad); }
+
+/* 頁籤 */
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav a, .nav span { font-size: 14px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; text-decoration: none; color: var(--ink); background: var(--surface); }
+.nav .on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.nav span.soon { color: var(--muted); border-style: dashed; }
+.toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.toc a { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; min-width: 0; }
+.toc a b { font-family: var(--f-mono); color: var(--accent); font-size: 13px; }
+
+/* 流程方塊 */
+.flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
+.flow .box { flex: 1 1 0; min-width: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.flow .box b { font-size: 15px; }
+.flow .box .tag { font-family: var(--f-mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+.flow .arr { flex: none; display: grid; place-items: center; padding: 0 6px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.3; }
+
+/* 程式碼 */
+.file { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
+pre.code { margin: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; tab-size: 4; }
+pre.code .cm { color: var(--muted); }
+details.codebox > summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 15px; }
+details.codebox[open] > summary { margin-bottom: 12px; }
+details.codebox { min-width: 0; }
+details.codebox > .file { margin: 0 0 4px; }
+.wrap > *, section > * { min-width: 0; max-width: 100%; }
+
+/* 圖 */
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto; }
+svg text { font-family: var(--f-body); fill: var(--ink); font-size: 14px; }
+svg .t-muted { fill: var(--muted); font-size: 12.5px; }
+svg .t-acc { fill: var(--accent); font-weight: 700; font-size: 13px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .box-acc { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+svg .wire { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .wire-acc { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .wave { stroke-width: 2.5; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+svg .dot { fill: var(--ai); }
+svg .dot2 { fill: var(--do); }
+
+/* 測驗 */
+.quiz-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 15px; }
+.quiz-bar b { font-variant-numeric: tabular-nums; }
+.quiz-bar button, .qz .opt { font: inherit; color: var(--ink); cursor: pointer; }
+.quiz-bar button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; }
+.qz-head { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+.qz-list { display: flex; flex-direction: column; gap: 12px; }
+.qz { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qz .qn { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .06em; }
+.qz .qt { font-weight: 700; font-size: 16px; }
+.qz .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qz .opt { text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.qz .opt code { background: none; padding: 0; }
+.qz .opt:hover:not([disabled]) { border-color: var(--accent); }
+.qz .opt:focus-visible, .quiz-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz .opt[disabled] { cursor: default; }
+.qz .opt.right { border-color: var(--di); background: color-mix(in srgb, var(--di) 14%, var(--surface)); }
+.qz .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.qz .ans { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.qz .ans .ok { color: var(--di); font-weight: 700; } .qz .ans .no { color: var(--bad); font-weight: 700; }
+
+@media (max-width: 680px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qz .opts { grid-template-columns: minmax(0, 1fr); }
+  .flow { flex-direction: column; }
+  .flow .arr { padding: 4px 0; }
+}
+
+.wrap { gap: 28px; }
+.topics { display: flex; flex-wrap: wrap; gap: 8px; }
+.topics button, .btn { font: inherit; font-size: 15px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.topics button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn { border-radius: 8px; padding: 8px 16px; }
+.btn.main { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+.btn:disabled { opacity: .45; cursor: default; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.qhead { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
+.tag { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); border-radius: 999px; padding: 2px 12px; font-weight: 700; }
+.qtext { font-size: 18px; line-height: 1.8; max-width: none; }
+.qtext b.g { font-family: var(--f-mono); color: var(--do); }
+.ask { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; font-size: 17px; }
+.ask input { font: inherit; font-family: var(--f-mono); font-size: 18px; width: 170px; padding: 6px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }
+.ask input:focus { outline: 2px solid var(--accent); }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 16px; cursor: pointer; }
+.choices button.pick { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.fb { border-radius: 10px; padding: 12px 16px; font-weight: 700; }
+.fb.ok { background: color-mix(in srgb, var(--di) 14%, var(--surface)); color: var(--di); border: 1.5px solid var(--di); }
+.fb.no { background: color-mix(in srgb, var(--bad) 12%, var(--surface)); color: var(--bad); border: 1.5px solid var(--bad); }
+.hint { border-left: 4px solid var(--ai); padding: 8px 14px; background: color-mix(in srgb, var(--ai) 8%, var(--surface)); border-radius: 0 10px 10px 0; }
+.sol { display: flex; flex-direction: column; gap: 12px; }
+.step { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; overflow-x: auto; }
+.step .sn { font-weight: 700; margin-bottom: 4px; }
+.step .sn small { color: var(--muted); font-weight: 400; }
+table.ft { border-collapse: collapse; font-size: 16px; width: auto; }
+table.ft td { border-bottom: none; }
+table.ft td { padding: 3px 8px; white-space: nowrap; vertical-align: top; }
+table.ft td.l { color: var(--muted); }
+table.ft td.v { font-family: var(--f-mono); }
+table.ft td.r { font-family: var(--f-mono); font-weight: 700; color: var(--accent); }
+.mean { color: var(--ink); background: color-mix(in srgb, var(--do) 8%, var(--surface)); border-left: 4px solid var(--do); padding: 8px 14px; border-radius: 0 10px 10px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.stat { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; background: var(--surface); }
+.stat b { font-size: 17px; font-family: var(--f-mono); }
+.bar2 { height: 6px; border-radius: 3px; background: var(--line); margin-top: 6px; overflow: hidden; }
+.bar2 i { display: block; height: 100%; background: var(--accent); }
+.wrong { display: flex; flex-direction: column; gap: 6px; }
+.wrong button { text-align: left; font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.hw { font-weight: 700; color: var(--accent); }
+.cam { font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header style="display:flex;flex-direction:column;gap:8px">
+  <span class="eyebrow">HALCON 自學・練習　<a href="index.html#h3">← 回入門圖解</a>　<a href="vision-tool.html">解析度工具 →</a></span>
+  <h1>解析度計算練習：挑相機、算視野、選鏡頭</h1>
+  <p class="lead">題目的數字每次都不一樣。先自己算，填答案後才會出現詳解（公式、代入、單位、意思）。觀念不熟時，對照《解析度與校正 SOP》。</p>
+</header>
+
+<section>
+  <h2>選題型</h2>
+  <div class="topics" id="topics"></div>
+  <div class="row">
+    <button class="btn main" id="hwStart" type="button">開始 10 題作業</button>
+    <span class="muted" id="hwInfo">作業會從所有題型隨機出 10 題，最後打分數。</span>
+  </div>
+</section>
+
+<section>
+  <div class="card" id="qcard">
+    <div class="qhead"><span class="tag" id="qTag"></span><span id="qNo"></span><span class="hw" id="qHw"></span></div>
+    <p class="qtext" id="qText"></p>
+    <div id="qAsk"></div>
+    <div class="row">
+      <button class="btn main" id="bCheck" type="button">對答案</button>
+      <button class="btn" id="bHint" type="button">提示：用哪個公式</button>
+      <button class="btn" id="bNext" type="button">下一題 ▶</button>
+    </div>
+    <div class="hint" id="qHint" hidden></div>
+    <div id="qFb"></div>
+    <div class="sol" id="qSol" hidden></div>
+  </div>
+</section>
+
+<section>
+  <h2>我的答對率</h2>
+  <div class="stats" id="stats"></div>
+  <div class="row"><button class="btn" id="bReset" type="button">清除紀錄</button><span class="muted">紀錄存在這台電腦的瀏覽器裡。</span></div>
+</section>
+
+<section>
+  <h2>錯題本 <small class="muted" style="font-size:14px;font-weight:400">按一下，用同一組數字重做</small></h2>
+  <div class="wrong" id="wrong"><span class="muted">還沒有錯題。</span></div>
+</section>
+
+<section>
+  <h2>題目會用到的相機和鏡頭</h2>
+  <div class="tbl"><table class="cam">
+    <thead><tr><th>相機</th><th>橫向像素（Horizontal Pixels）</th><th>直向像素（Vertical Pixels）</th><th>像素尺寸（Pixel Size）</th></tr></thead>
+    <tbody id="camT"></tbody>
+  </table></div>
+  <p class="muted">市售鏡頭焦距（Focal Length）：<span id="lensT"></span> mm。規則照 SOP：算出來的焦距和市售差不到 5%，直接用；差太多就選<b>大一號</b>，再把工作距離拉長。</p>
+</section>
+
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const CAMS = [
+    {name: '130 萬', px: 1280, py: 1024, ps: 4.8},
+    {name: '230 萬', px: 1920, py: 1200, ps: 5.86},
+    {name: '500 萬', px: 2448, py: 2048, ps: 3.45},
+    {name: '1200 萬', px: 4096, py: 3000, ps: 3.45},
+    {name: '2000 萬', px: 5472, py: 3648, ps: 2.4},
+  ];
+  const LENS = [4, 6, 8, 12, 16, 25, 35, 50, 75, 100];
+  $('camT').innerHTML = CAMS.map(c => `<tr><td>${c.name}</td><td>${c.px}</td><td>${c.py}</td><td>${c.ps} µm</td></tr>`).join('');
+  $('lensT').textContent = LENS.join('、');
+
+  // ---------- 小工具 ----------
+  const R = (a, b, st = 1) => a + st * Math.floor(Math.random() * (Math.floor((b - a) / st) + 1));
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+  const f = (v, d) => { const s = Number(v).toFixed(d); return d > 0 ? s.replace(/\.?0+$/, '') || '0' : s; };
+  const g = (v, u) => `<b class="g">${v}${u ? ' ' + u : ''}</b>`;
+  // 一個計算步驟：name（中）、en（英）、式子三列（公式、代入、結果）
+  const step = (name, en, formula, sub, res, unit) => ({name, en, formula, sub, res, unit});
+
+  // ---------- 題型 ----------
+  // 每個題型：gen() 產生數字；make(v) 回傳 {text, ask, unit, ans, dec, tol, choices, steps, mean}
+  const T = {
+    res: {
+      name: '解析度', en: 'Resolution', sop: '步驟 3',
+      gen: () => { const c = pick(CAMS); return {fov: R(40, 300, 5), px: c.px}; },
+      make: v => {
+        const r = v.fov / v.px;
+        return {
+          text: `相機橫向有 ${g(v.px, 'px')}，視野寬 ${g(v.fov, 'mm')}。每 1 個像素代表幾 mm？`,
+          ask: '解析度', unit: 'mm/px', ans: r, dec: 4, tol: 0.02,
+          steps: [step('解析度', 'Resolution', '視野寬 ÷ 橫向像素', `${v.fov} mm ÷ ${v.px} px`, f(r, 4), 'mm/px')],
+          mean: `視野 ${v.fov} mm 被切成 ${v.px} 格，每一格是 ${f(r, 4)} mm。`,
+        };
+      },
+    },
+    defect: {
+      name: '最小瑕疵', en: 'Min Defect', sop: '步驟 1、3',
+      gen: () => { const c = pick(CAMS); return {fov: R(40, 300, 5), px: c.px, k: pick([3, 4])}; },
+      make: v => {
+        const r = v.fov / v.px, d = r * v.k;
+        return {
+          text: `視野寬 ${g(v.fov, 'mm')}、相機橫向 ${g(v.px, 'px')}。瑕疵至少要佔 ${g(v.k, '格')}才穩定。這台最小抓得到多大的瑕疵？`,
+          ask: '最小瑕疵', unit: 'mm', ans: d, dec: 3, tol: 0.02,
+          steps: [
+            step('解析度', 'Resolution', '視野寬 ÷ 橫向像素', `${v.fov} mm ÷ ${v.px} px`, f(r, 4), 'mm/px'),
+            step('最小瑕疵', 'Min Defect', '解析度 × 瑕疵佔幾格', `${f(r, 4)} mm/px × ${v.k} px`, f(d, 3), 'mm'),
+          ],
+          mean: `比 ${f(d, 3)} mm 小的瑕疵，只佔不到 ${v.k} 格，容易被雜訊蓋掉、抓不穩。`,
+        };
+      },
+    },
+    fov: {
+      name: '視野', en: 'FOV', sop: '步驟 2',
+      gen: () => ({w: R(20, 250, 5), m: pick([10, 15, 20, 25, 30])}),
+      make: v => {
+        const fv = v.w * (1 + v.m / 100);
+        return {
+          text: `產品最寬 ${g(v.w, 'mm')}，左右要預留 ${g(v.m, '%')} 的餘量（工件會偏一點）。視野寬要多少？`,
+          ask: '視野寬', unit: 'mm', ans: fv, dec: 1, tol: 0.01,
+          steps: [step('視野寬', 'FOV, Field of View', '產品寬 × (1 + 餘量 ÷ 100)', `${v.w} mm × (1 + ${v.m} ÷ 100)`, f(fv, 1), 'mm')],
+          mean: `產品 ${v.w} mm 加上 ${v.m}% 餘量，相機要拍到 ${f(fv, 1)} mm 寬，工件偏一點也不會跑出畫面。`,
+        };
+      },
+    },
+    needpx: {
+      name: '需要像素', en: 'Required Pixels', sop: '步驟 3',
+      gen: () => ({fov: R(40, 240, 5), d: pick([0.05, 0.08, 0.1, 0.15, 0.2, 0.25, 0.3]), k: pick([3, 4])}),
+      make: v => {
+        const r = v.d / v.k, n = Math.ceil(v.fov / r - 1e-9);
+        return {
+          text: `視野寬 ${g(v.fov, 'mm')}，要抓 ${g(v.d, 'mm')} 的瑕疵，瑕疵要佔 ${g(v.k, '格')}。相機橫向至少要幾個像素？（無條件進位）`,
+          ask: '至少需要', unit: 'px', ans: n, dec: 0, tol: 0.01,
+          steps: [
+            step('每格最多幾 mm', 'Max Resolution', '瑕疵 ÷ 佔幾格', `${v.d} mm ÷ ${v.k} px`, f(r, 4), 'mm/px'),
+            step('需要像素', 'Required Pixels', '視野寬 ÷ 每格最多幾 mm', `${v.fov} mm ÷ ${f(r, 4)} mm/px`, String(n), 'px'),
+          ],
+          mean: `每格要小於 ${f(r, 4)} mm，${v.fov} mm 的視野就要切成至少 ${n} 格。` + (n > 5472 ? `比表上最大的 5472 px 還多，一台相機做不到：要縮小視野（分段拍、用多台相機），或和客戶確認瑕疵大小。` : ''),
+        };
+      },
+    },
+    camera: {
+      name: '挑相機', en: 'Camera', sop: '步驟 1～3',
+      gen: () => {
+        for (;;) { const v = {w: R(20, 200, 5), m: pick([10, 20, 30]), d: pick([0.05, 0.08, 0.1, 0.15, 0.2, 0.3]), k: pick([3, 4])};
+          const n = v.w * (1 + v.m / 100) / (v.d / v.k); if (n <= 5472 && n >= 600) return v; }
+      },
+      make: v => {
+        const fv = v.w * (1 + v.m / 100), r = v.d / v.k, n = Math.ceil(fv / r - 1e-9), c = CAMS.find(x => x.px >= n);
+        return {
+          text: `客戶的產品最寬 ${g(v.w, 'mm')}，預留 ${g(v.m, '%')}，要抓 ${g(v.d, 'mm')} 的瑕疵，瑕疵要佔 ${g(v.k, '格')}。下面哪一台是<b>夠用而且最便宜</b>（像素最少）的？`,
+          ask: '選相機', choices: CAMS.map(x => `${x.name}（${x.px} px）`), ans: CAMS.indexOf(c),
+          steps: [
+            step('視野寬', 'FOV', '產品寬 × (1 + 餘量 ÷ 100)', `${v.w} mm × (1 + ${v.m} ÷ 100)`, f(fv, 1), 'mm'),
+            step('每格最多幾 mm', 'Max Resolution', '瑕疵 ÷ 佔幾格', `${v.d} mm ÷ ${v.k} px`, f(r, 4), 'mm/px'),
+            step('需要像素', 'Required Pixels', '視野寬 ÷ 每格最多幾 mm', `${f(fv, 1)} mm ÷ ${f(r, 4)} mm/px`, String(n), 'px'),
+          ],
+          mean: `至少要 ${n} px，表上第一台 ≥ ${n} 的是 ${c.name}（${c.px} px）。比它小的不夠，比它大的夠但比較貴。`,
+        };
+      },
+    },
+    fovy: {
+      name: '直向視野', en: 'Vertical FOV', sop: '步驟 3',
+      gen: () => { const c = pick(CAMS); return {fov: R(40, 300, 5), c: CAMS.indexOf(c)}; },
+      make: v => {
+        const c = CAMS[v.c], r = v.fov / c.px, fy = r * c.py;
+        return {
+          text: `用 ${c.name} 相機（${g(c.px + ' × ' + c.py, 'px')}），橫向視野 ${g(v.fov, 'mm')}。直向能拍多長？`,
+          ask: '直向視野', unit: 'mm', ans: fy, dec: 1, tol: 0.02,
+          steps: [
+            step('解析度', 'Resolution', '橫向視野 ÷ 橫向像素', `${v.fov} mm ÷ ${c.px} px`, f(r, 4), 'mm/px'),
+            step('直向視野', 'Vertical FOV', '解析度 × 直向像素', `${f(r, 4)} mm/px × ${c.py} px`, f(fy, 1), 'mm'),
+          ],
+          mean: `每格大小一樣，直向有 ${c.py} 格，所以直向能拍 ${f(fy, 1)} mm。產品直向比這長就拍不完整。`,
+        };
+      },
+    },
+    sensor: {
+      name: '晶片寬', en: 'Sensor Width', sop: '步驟 4',
+      gen: () => ({c: R(0, CAMS.length - 1)}),
+      make: v => {
+        const c = CAMS[v.c], s = c.px * c.ps / 1000;
+        return {
+          text: `${c.name} 相機橫向 ${g(c.px, 'px')}，每個像素 ${g(c.ps, 'µm')}。感光晶片橫向有多寬？`,
+          ask: '晶片寬', unit: 'mm', ans: s, dec: 2, tol: 0.01,
+          steps: [step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(s, 2), 'mm')],
+          mean: `÷ 1000 是把 µm（微米）換成 mm。晶片寬是算焦距要用的數字。`,
+        };
+      },
+    },
+    focal: {
+      name: '焦距', en: 'Focal Length', sop: '步驟 4',
+      gen: () => ({c: R(0, CAMS.length - 1), wd: R(100, 600, 10), fov: R(40, 300, 5)}),
+      make: v => {
+        const c = CAMS[v.c], s = c.px * c.ps / 1000, fl = s * v.wd / v.fov;
+        return {
+          text: `${c.name} 相機（${c.px} px、${c.ps} µm），鏡頭到產品 ${g(v.wd, 'mm')}，要拍 ${g(v.fov, 'mm')} 寬。需要多少焦距？`,
+          ask: '焦距', unit: 'mm', ans: fl, dec: 1, tol: 0.02,
+          steps: [
+            step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+            step('焦距', 'Focal Length', '晶片寬 × 工作距離 ÷ 視野寬', `${f(s, 2)} mm × ${v.wd} mm ÷ ${v.fov} mm`, f(fl, 1), 'mm'),
+          ],
+          mean: `相似三角形：晶片寬 : 焦距 = 視野寬 : 工作距離。算出 ${f(fl, 1)} mm，接著去找市售最接近的鏡頭。`,
+        };
+      },
+    },
+    lens: {
+      name: '挑鏡頭', en: 'Lens', sop: '步驟 4',
+      gen: () => { for (;;) { const v = {c: R(0, CAMS.length - 1), wd: R(100, 600, 10), fov: R(40, 300, 5)};
+        const c = CAMS[v.c], fl = c.px * c.ps / 1000 * v.wd / v.fov; if (fl >= 5 && fl <= 90) return v; } },
+      make: v => {
+        const c = CAMS[v.c], s = c.px * c.ps / 1000, fl = s * v.wd / v.fov;
+        const exact = LENS.find(x => Math.abs(x - fl) / fl < 0.05), above = LENS.find(x => x > fl), pickL = exact || above;
+        const near = LENS.filter(x => x >= fl / 2.2 && x <= fl * 2.2);
+        return {
+          text: `${c.name} 相機（${c.px} px、${c.ps} µm），預計鏡頭到產品 ${g(v.wd, 'mm')}，要拍 ${g(v.fov, 'mm')} 寬。照 SOP 的規則，該選哪一顆市售鏡頭？`,
+          ask: '選鏡頭', choices: near.map(x => x + ' mm'), ans: near.indexOf(pickL),
+          steps: [
+            step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+            step('焦距', 'Focal Length', '晶片寬 × 工作距離 ÷ 視野寬', `${f(s, 2)} mm × ${v.wd} mm ÷ ${v.fov} mm`, f(fl, 1), 'mm'),
+          ],
+          mean: exact ? `${f(fl, 1)} mm 和市售 ${exact} mm 差不到 5%，直接用 ${exact} mm。`
+                      : `市售沒有 ${f(fl, 1)} mm，差最近的也超過 5%，所以選大一號的 ${above} mm，再把工作距離拉長（下一種題型「工作距離」就是在算這個）。`,
+        };
+      },
+    },
+    wd: {
+      name: '工作距離', en: 'Working Distance', sop: '步驟 4',
+      gen: () => ({c: R(0, CAMS.length - 1), L: pick([8, 12, 16, 25, 35, 50]), fov: R(40, 300, 5)}),
+      make: v => {
+        const c = CAMS[v.c], s = c.px * c.ps / 1000, w = v.L * v.fov / s;
+        return {
+          text: `${c.name} 相機（${c.px} px、${c.ps} µm）配 ${g(v.L, 'mm')} 鏡頭，要拍 ${g(v.fov, 'mm')} 寬。鏡頭前端到產品要多遠？`,
+          ask: '工作距離', unit: 'mm', ans: w, dec: 0, tol: 0.02,
+          steps: [
+            step('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${c.px} px × ${c.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+            step('工作距離', 'Working Distance', '焦距 × 視野寬 ÷ 晶片寬', `${v.L} mm × ${v.fov} mm ÷ ${f(s, 2)} mm`, f(w, 0), 'mm'),
+          ],
+          mean: `焦距固定時，離越遠拍得越寬。要拍 ${v.fov} mm，就放在約 ${f(w, 0)} mm。還要確認比鏡頭的最近對焦距離（MOD）遠。`,
+        };
+      },
+    },
+    scale: {
+      name: '校正比例', en: 'Scale', sop: '步驟 5',
+      gen: () => { const p = pick([1, 2, 2.5, 5]), n = R(5, 20); const mm = p * n; return {p, n, px: Math.round(mm / (R(30, 80) / 1000) * 10) / 10}; },
+      make: v => {
+        const mm = v.p * v.n, sc = mm / v.px;
+        return {
+          text: `校正板點距 ${g(v.p, 'mm')}。在 HDevelop 量第 1 個點到同一排第 ${v.n + 1} 個點（中間隔 ${g(v.n, '格')}），距離是 ${g(v.px, 'px')}。實測比例是多少？`,
+          ask: '實測比例', unit: 'mm/px', ans: sc, dec: 5, tol: 0.01,
+          steps: [
+            step('實際長度', 'Actual Length', '點距 × 中間隔幾格', `${v.p} mm × ${v.n}`, f(mm, 2), 'mm'),
+            step('實測比例', 'Scale', '實際長度 ÷ 量到的像素', `${f(mm, 2)} mm ÷ ${v.px} px`, f(sc, 5), 'mm/px'),
+          ],
+          mean: `以後程式裡：mm = 像素 × ${f(sc, 5)}。點距是校正板出廠就定好的，不用自己量。`,
+        };
+      },
+    },
+    verify: {
+      name: '驗證合格', en: 'Verification', sop: '步驟 6',
+      gen: () => {
+        const sc = R(30, 80) / 1000, L = pick([10, 15, 20, 25, 30]), tol = pick([0.05, 0.1, 0.2]);
+        const err = (Math.random() < 0.5 ? 1 : -1) * tol / 10 * (Math.random() < 0.5 ? R(2, 9) / 10 : R(11, 25) / 10);
+        const scR = Math.round(sc * 100000) / 100000;
+        return {L, sc: scR, tol, px: Math.round((L + err) / scR * 100) / 100};
+      },
+      make: v => {
+        const meas = v.px * v.sc, err = Math.abs(meas - v.L), lim = v.tol / 10, ok = err <= lim;
+        return {
+          text: `實測比例 ${g(v.sc, 'mm/px')}。拿一塊 ${g(v.L, 'mm')} 的量規塊給相機量，量到 ${g(v.px, 'px')}。產品公差是 ±${g(v.tol, 'mm')}。照 1/10 法則，這組量測合格嗎？`,
+          ask: '判斷', choices: ['合格', '不合格'], ans: ok ? 0 : 1,
+          steps: [
+            step('量到的長度', 'Measured Length', '量到的像素 × 實測比例', `${v.px} px × ${v.sc} mm/px`, f(meas, 3), 'mm'),
+            step('誤差', 'Error', '|量到的長度 − 實際長度|', `|${f(meas, 3)} mm − ${v.L} mm|`, f(err, 3), 'mm'),
+            step('合格上限', '1/10 Rule', '公差 ÷ 10', `${v.tol} mm ÷ 10`, f(lim, 3), 'mm'),
+          ],
+          mean: ok ? `誤差 ${f(err, 3)} mm ≤ ${f(lim, 3)} mm，合格，比例可以上線。`
+                   : `誤差 ${f(err, 3)} mm > ${f(lim, 3)} mm，不合格。先檢查對焦、亮度、校正板和產品是不是同高度，再重做校正。`,
+        };
+      },
+    },
+  };
+  const KEYS = Object.keys(T);
+
+  // ---------- 紀錄 ----------
+  const SK = 'halcon-calc-quiz-v1';
+  let store = {stats: {}, wrong: []};
+  try { const s = JSON.parse(localStorage.getItem(SK) || 'null'); if (s && s.stats) store = s; } catch (e) {}
+  const save = () => { try { localStorage.setItem(SK, JSON.stringify(store)); } catch (e) {} };
+
+  // ---------- 狀態 ----------
+  let topic = 'all', cur = null, done = false, picked = -1, hw = null;
+
+  const tb = $('topics');
+  [['all', '全部隨機']].concat(KEYS.map(k => [k, T[k].name])).forEach(([k, n]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.dataset.k = k;
+    b.onclick = () => { hw = null; topic = k; markTopic(); newQ(); };
+    tb.appendChild(b);
+  });
+  const markTopic = () => [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.k === topic));
+
+  function newQ(fixed) {
+    const k = fixed ? fixed.k : (hw ? hw.list[hw.i] : (topic === 'all' ? pick(KEYS) : topic));
+    const v = fixed ? fixed.v : T[k].gen();
+    cur = {k, v, q: T[k].make(v)}; done = false; picked = -1;
+    render();
+  }
+
+  function render() {
+    const t = T[cur.k], q = cur.q;
+    $('qTag').textContent = `${t.name}（${t.en}）`;
+    $('qNo').textContent = `對照 SOP ${t.sop}`;
+    $('qHw').textContent = hw ? `作業 第 ${hw.i + 1} / 10 題・答對 ${hw.right}` : '';
+    $('qText').innerHTML = q.text;
+    if (q.choices) {
+      $('qAsk').innerHTML = `<div class="choices">${q.choices.map((c, i) => `<button type="button" data-i="${i}">${c}</button>`).join('')}</div>`;
+      [...$('qAsk').querySelectorAll('button')].forEach(b => b.onclick = () => {
+        if (done) return; picked = +b.dataset.i;
+        [...$('qAsk').querySelectorAll('button')].forEach(x => x.classList.toggle('pick', x === b));
+      });
+    } else {
+      $('qAsk').innerHTML = `<div class="ask"><label for="ans">${q.ask} =</label><input id="ans" inputmode="decimal" autocomplete="off"><span>${q.unit}</span></div>`;
+      $('ans').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+      setTimeout(() => { try { $('ans').focus(); } catch (e) {} }, 0);
+    }
+    $('qHint').hidden = true;
+    $('qHint').innerHTML = '用這些公式：' + q.steps.map(s => `<br>・${s.name}（${s.en}）= ${s.formula}`).join('');
+    $('qFb').innerHTML = ''; $('qSol').hidden = true;
+    $('bCheck').disabled = false;
+    $('bNext').textContent = hw && hw.i === 9 ? '看作業成績 ▶' : '下一題 ▶';
+  }
+
+  function check() {
+    if (done) return;
+    const q = cur.q; let ok, mine;
+    if (q.choices) {
+      if (picked < 0) { $('qFb').innerHTML = '<div class="fb no">先選一個答案。</div>'; return; }
+      ok = picked === q.ans; mine = q.choices[picked];
+    } else {
+      const raw = ($('ans').value || '').replace(/,/g, '').trim(), x = parseFloat(raw);
+      if (!raw || !Number.isFinite(x)) { $('qFb').innerHTML = '<div class="fb no">先填一個數字。</div>'; return; }
+      ok = Math.abs(x - q.ans) <= Math.max(Math.abs(q.ans) * q.tol, q.dec === 0 ? 0.5 : 0); mine = raw + ' ' + q.unit;
+    }
+    done = true; $('bCheck').disabled = true;
+    const right = q.choices ? q.choices[q.ans] : f(q.ans, q.dec) + ' ' + q.unit;
+    $('qFb').innerHTML = ok ? `<div class="fb ok">✓ 答對了！答案 ${right}</div>`
+                            : `<div class="fb no">✗ 你的答案 ${mine}，正確答案 ${right}。看下面一步一步怎麼算。</div>`;
+    $('qSol').innerHTML = q.steps.map((s, i) => `<div class="step"><div class="sn">第 ${i + 1} 步：${s.name} <small>（${s.en}）</small></div>
+      <table class="ft"><tr><td class="l">${s.name}</td><td>=</td><td>${s.formula}</td></tr>
+      <tr><td></td><td>=</td><td class="v">${s.sub}</td></tr>
+      <tr><td></td><td>=</td><td class="r">${s.res} ${s.unit}</td></tr></table></div>`).join('')
+      + `<div class="mean"><b>意思：</b>${q.mean}</div>`;
+    $('qSol').hidden = false;
+    // 紀錄
+    const st = store.stats[cur.k] || (store.stats[cur.k] = {n: 0, ok: 0});
+    st.n++; if (ok) st.ok++;
+    if (!ok) { store.wrong = [{k: cur.k, v: cur.v, t: Date.now()}].concat(store.wrong.filter(w => JSON.stringify(w.v) !== JSON.stringify(cur.v))).slice(0, 30); }
+    if (hw && ok) hw.right++;
+    save(); stats(); wrongList();
+    $('qHw').textContent = hw ? `作業 第 ${hw.i + 1} / 10 題・答對 ${hw.right}` : '';
+  }
+
+  function next() {
+    if (hw) {
+      if (!done) { check(); if (!done) return; }
+      if (hw.i === 9) { finishHw(); return; }
+      hw.i++;
+    }
+    newQ();
+  }
+
+  function startHw() {
+    const list = []; for (let i = 0; i < 10; i++) list.push(KEYS[i % KEYS.length]);
+    list.sort(() => Math.random() - 0.5);
+    hw = {list: list.slice(0, 10), i: 0, right: 0}; topic = 'all'; markTopic();
+    $('hwInfo').textContent = '作業進行中：做完 10 題會打分數。選上面的題型可以離開作業。';
+    newQ();
+  }
+  function finishHw() {
+    const sc = hw.right; hw = null;
+    $('hwInfo').textContent = `上一次作業：10 題答對 ${sc} 題。` + (sc >= 8 ? '很穩！' : sc >= 5 ? '再練一下錯題本。' : '先回 SOP 看教學，再用單一題型練。');
+    $('qFb').innerHTML = `<div class="fb ${sc >= 8 ? 'ok' : 'no'}">作業完成：10 題答對 ${sc} 題。錯的題目都在下面的錯題本。</div>`;
+    $('qSol').hidden = true; $('bCheck').disabled = true; $('bNext').textContent = '下一題 ▶'; $('qHw').textContent = '';
+  }
+
+  function stats() {
+    $('stats').innerHTML = KEYS.map(k => {
+      const s = store.stats[k] || {n: 0, ok: 0}, p = s.n ? Math.round(s.ok / s.n * 100) : 0;
+      return `<div class="stat">${T[k].name}<br><b>${s.n ? p + '%' : '—'}</b> <span class="muted">（${s.ok} / ${s.n}）</span><div class="bar2"><i style="width:${p}%"></i></div></div>`;
+    }).join('');
+  }
+  function wrongList() {
+    const w = store.wrong;
+    if (!w.length) { $('wrong').innerHTML = '<span class="muted">還沒有錯題。</span>'; return; }
+    $('wrong').innerHTML = '';
+    w.forEach(x => {
+      const b = document.createElement('button'); b.type = 'button';
+      const tmp = document.createElement('div'); tmp.innerHTML = T[x.k].make(x.v).text;
+      b.textContent = `【${T[x.k].name}】${tmp.textContent}`;
+      b.onclick = () => { hw = null; newQ({k: x.k, v: x.v}); window.scrollTo({top: $('qcard').offsetTop - 10, behavior: 'smooth'}); };
+      $('wrong').appendChild(b);
+    });
+  }
+
+  $('bCheck').onclick = check;
+  $('bNext').onclick = next;
+  $('bHint').onclick = () => { $('qHint').hidden = !$('qHint').hidden; };
+  $('hwStart').onclick = startHw;
+  $('bReset').onclick = () => { if (!confirm('清除所有答對率和錯題本？')) return; store = {stats: {}, wrong: []}; save(); stats(); wrongList(); };
+
+  if (location.hash === '#test') window.__quiz = {T, KEYS, cur: () => cur, newQ, check, f};  // 只給自動測試用
+  markTopic(); stats(); wrongList(); newQ();
+})();
+</script>
+</body>
+</html>

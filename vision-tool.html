@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>視覺解析度工具</title>
+<style>
+/* 版面延續《SCADA 入門圖解》《C# 接 PLC 實戰》的手冊風格 */
+:root {
+  --bg: #f2f4f3; --surface: #ffffff; --ink: #17201c; --muted: #56635d; --line: #cdd6d1;
+  --accent: #0f6b5c; --win-bar: #e3e8e5; --field: #f7f9f8;
+  --di: #2b8a4b; --do: #b9720c; --ai: #2a68ad; --ao: #8648b4; --bad: #c0392b;
+  --f-hand: "LXGW WenKai TC", "Kaiti TC", "STKaiti", serif;
+  --f-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111614; --surface: #1a221f; --ink: #e5ebe8; --muted: #9caaa3; --line: #34413b;
+  --accent: #4fc3ad; --win-bar: #232d29; --field: #141a18;
+  --di: #5cc47c; --do: #e8a43c; --ai: #6ea8ec; --ao: #bb8ce2; --bad: #ef6b5b; color-scheme: dark }
+
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.75; }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 64px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-family: var(--f-hand); font-size: clamp(30px, 5vw, 44px); }
+h2 { font-family: var(--f-hand); font-size: clamp(24px, 3.6vw, 30px); }
+h3 { font-size: 17px; }
+p { margin: 0; max-width: 65ch; }
+ul, ol { margin: 0; padding-left: 1.3em; }
+li + li { margin-top: 4px; }
+a { color: var(--accent); }
+section { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 70px; }
+.eyebrow { font-size: 13px; letter-spacing: .12em; color: var(--accent); font-weight: 700; }
+.lead { color: var(--muted); font-size: 17px; }
+.muted { color: var(--muted); }
+code { font-family: var(--f-mono); font-size: .92em; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); padding: 1px 6px; border-radius: 4px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 15px; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); font-weight: 500; letter-spacing: .05em; white-space: nowrap; }
+.answer { border-left: 4px solid var(--accent); background: var(--surface); border-radius: 0 12px 12px 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.warn { border: 1.5px dashed var(--bad); border-radius: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--bad) 6%, var(--surface)); font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.warn > b { color: var(--bad); }
+
+/* 頁籤 */
+.nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.nav a, .nav span { font-size: 14px; border: 1px solid var(--line); border-radius: 99px; padding: 4px 14px; text-decoration: none; color: var(--ink); background: var(--surface); }
+.nav .on { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 700; }
+.nav span.soon { color: var(--muted); border-style: dashed; }
+.toc { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.toc a { display: flex; flex-direction: column; gap: 2px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); text-decoration: none; color: var(--ink); font-size: 14px; min-width: 0; }
+.toc a b { font-family: var(--f-mono); color: var(--accent); font-size: 13px; }
+
+/* 流程方塊 */
+.flow { display: flex; align-items: stretch; gap: 0; overflow-x: auto; }
+.flow .box { flex: 1 1 0; min-width: 120px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: 14px; display: flex; flex-direction: column; gap: 2px; }
+.flow .box b { font-size: 15px; }
+.flow .box .tag { font-family: var(--f-mono); font-size: 12px; color: var(--accent); font-weight: 700; }
+.flow .arr { flex: none; display: grid; place-items: center; padding: 0 6px; color: var(--muted); font-size: 13px; text-align: center; line-height: 1.3; }
+
+/* 程式碼 */
+.file { font-family: var(--f-mono); font-size: 12.5px; color: var(--muted); }
+pre.code { margin: 0; font-family: var(--f-mono); font-size: 13px; line-height: 1.6; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; white-space: pre; tab-size: 4; }
+pre.code .cm { color: var(--muted); }
+details.codebox > summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 15px; }
+details.codebox[open] > summary { margin-bottom: 12px; }
+details.codebox { min-width: 0; }
+details.codebox > .file { margin: 0 0 4px; }
+.wrap > *, section > * { min-width: 0; max-width: 100%; }
+
+/* 圖 */
+.fig { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.fig svg { display: block; width: 100%; min-width: 640px; height: auto; }
+svg text { font-family: var(--f-body); fill: var(--ink); font-size: 14px; }
+svg .t-muted { fill: var(--muted); font-size: 12.5px; }
+svg .t-acc { fill: var(--accent); font-weight: 700; font-size: 13px; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+svg .box-acc { fill: color-mix(in srgb, var(--accent) 12%, var(--surface)); stroke: var(--accent); stroke-width: 2; }
+svg .wire { stroke: var(--muted); stroke-width: 2; fill: none; }
+svg .wire-acc { stroke: var(--accent); stroke-width: 2; fill: none; }
+svg .wave { stroke-width: 2.5; fill: none; }
+svg .grid { stroke: var(--line); stroke-width: 1; }
+svg .dot { fill: var(--ai); }
+svg .dot2 { fill: var(--do); }
+
+/* 測驗 */
+.quiz-bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 15px; }
+.quiz-bar b { font-variant-numeric: tabular-nums; }
+.quiz-bar button, .qz .opt { font: inherit; color: var(--ink); cursor: pointer; }
+.quiz-bar button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; }
+.qz-head { font-size: 15px; font-weight: 700; color: var(--accent); margin-top: 8px; }
+.qz-list { display: flex; flex-direction: column; gap: 12px; }
+.qz { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.qz .qn { font-size: 13px; color: var(--accent); font-weight: 700; letter-spacing: .06em; }
+.qz .qt { font-weight: 700; font-size: 16px; }
+.qz .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.qz .opt { text-align: left; background: var(--bg); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+.qz .opt code { background: none; padding: 0; }
+.qz .opt:hover:not([disabled]) { border-color: var(--accent); }
+.qz .opt:focus-visible, .quiz-bar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz .opt[disabled] { cursor: default; }
+.qz .opt.right { border-color: var(--di); background: color-mix(in srgb, var(--di) 14%, var(--surface)); }
+.qz .opt.wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.qz .ans { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; font-size: 15px; display: flex; flex-direction: column; gap: 6px; }
+.qz .ans .ok { color: var(--di); font-weight: 700; } .qz .ans .no { color: var(--bad); font-weight: 700; }
+
+@media (max-width: 680px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .toc { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qz .opts { grid-template-columns: minmax(0, 1fr); }
+  .flow { flex-direction: column; }
+  .flow .arr { padding: 4px 0; }
+}
+
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; }
+.tabbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 6px; align-items: center; padding: 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--surface); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.tabbar .ttl { font-weight: 700; margin-right: 10px; }
+.tabbar button { font: inherit; font-size: 15px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; cursor: pointer; }
+.tabbar button.on { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 700; }
+.pane { flex: 1; min-height: 0; }
+.pane[hidden] { display: none !important; }
+#paneSop iframe { width: 100%; height: 100%; border: 0; display: block; min-height: calc(100vh - 56px); }
+#paneCalc { overflow: auto; }
+.wrap { gap: 28px; padding-block: 20px 60px; max-width: 860px; }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; }
+.jump a { font-size: 14px; text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; background: var(--surface); color: var(--ink); }
+.jump a:hover { border-color: var(--accent); }
+#list { display: flex; flex-direction: column; gap: 30px; }
+.grp { display: flex; flex-direction: column; gap: 12px; }
+.grp > h2 { font-size: 22px; }
+.it { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; scroll-margin-top: 70px; }
+.it .hd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.it .no { width: 30px; height: 30px; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none; }
+.it .nm { font-weight: 700; font-size: 17px; }
+.it .nm small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.it .sop { margin-left: auto; font-size: 13px; color: var(--muted); }
+.sen { font-size: 18px; line-height: 2.3; max-width: none; }
+.sen input { font: inherit; font-family: var(--f-mono); font-size: 17px; font-weight: 700; color: var(--do); width: 5.2em; padding: 1px 6px; margin: 0 2px; text-align: center;
+  border: none; border-bottom: 2px solid var(--do); background: color-mix(in srgb, var(--do) 8%, var(--surface)); border-radius: 6px 6px 0 0; }
+.sen input:focus { outline: 2px solid var(--accent); }
+.sen select { font: inherit; font-size: 16px; color: var(--do); font-weight: 700; padding: 2px 4px; border: none; border-bottom: 2px solid var(--do); background: color-mix(in srgb, var(--do) 8%, var(--surface)); border-radius: 6px 6px 0 0; max-width: 100%; }
+.ans { display: inline-block; font-family: var(--f-mono); font-weight: 700; font-size: 19px; color: #fff; background: var(--accent); border-radius: 8px; padding: 0 10px; line-height: 1.6; white-space: nowrap; }
+.ans.bad { background: var(--bad); }
+.ans.err { background: var(--muted); font-family: inherit; font-size: 15px; }
+.fm { font-size: 15px; line-height: 1.8; border-left: 4px solid var(--ai); padding: 8px 14px; background: color-mix(in srgb, var(--ai) 8%, var(--surface)); border-radius: 0 10px 10px 0; }
+details.how > summary { cursor: pointer; color: var(--accent); font-weight: 700; font-size: 14px; }
+details.how[open] > summary { margin-bottom: 8px; }
+table.ft { border-collapse: collapse; font-size: 15px; width: auto; margin-bottom: 6px; }
+table.ft td { padding: 2px 6px; white-space: nowrap; vertical-align: top; border-bottom: none; }
+table.ft td.l { color: var(--muted); }
+table.ft td.v { font-family: var(--f-mono); }
+table.ft td.r { font-family: var(--f-mono); font-weight: 700; color: var(--accent); }
+.ftw { overflow-x: auto; }
+.sn { font-size: 14px; font-weight: 700; margin-top: 4px; }
+.sn small { color: var(--muted); font-weight: 400; }
+.mean { font-size: 14.5px; background: color-mix(in srgb, var(--do) 8%, var(--surface)); border-left: 4px solid var(--do); padding: 6px 12px; border-radius: 0 8px 8px 0; margin-top: 6px; }
+.tools { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.tools button { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="tabbar" role="tablist">
+  <a href="index.html#h3" style="font-size:14px;margin-right:8px">← 入門圖解</a>
+  <span class="ttl">視覺解析度工具</span>
+  <button type="button" role="tab" data-p="paneSop">SOP 逐步填單</button>
+  <button type="button" role="tab" data-p="paneCalc">單項計算</button>
+</div>
+
+<div class="pane" id="paneSop" role="tabpanel">
+  <iframe src="calibration-sop.html" title="視覺解析度與校正 SOP"></iframe>
+</div>
+
+<div class="pane" id="paneCalc" role="tabpanel" hidden>
+  <div class="wrap">
+    <header style="display:flex;flex-direction:column;gap:10px">
+      <h1>單項計算</h1>
+      <p class="lead">每一項都是一句話：<b style="color:var(--do)">橘色底線</b>的數字可以改，句尾的<b style="color:var(--accent)">綠色</b>就是答案。下面<b style="color:var(--ai)">藍框</b>是公式，想看一步一步怎麼算，點「看計算過程」。</p>
+      <div class="jump" id="jump"></div>
+      <div class="tools"><button type="button" id="resetAll">全部恢復預設數字</button><span class="muted">改過的數字會記在這台電腦的瀏覽器裡。</span></div>
+    </header>
+    <div id="list"></div>
+    <p class="muted">選鏡頭的規則照 SOP：算出的焦距和市售差不到 5% 直接用；差太多選大一號，再把工作距離拉長。工作距離是估算值，實際裝機再轉對焦環對清楚。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+
+  // ---------- 分頁 ----------
+  const TK = 'vision-tool-tab';
+  const show = p => {
+    document.querySelectorAll('.pane').forEach(x => x.hidden = x.id !== p);
+    document.querySelectorAll('.tabbar button').forEach(b => { b.classList.toggle('on', b.dataset.p === p); b.setAttribute('aria-selected', b.dataset.p === p); });
+    try { localStorage.setItem(TK, p); } catch (e) {}
+  };
+  document.querySelectorAll('.tabbar button').forEach(b => b.onclick = () => show(b.dataset.p));
+  let first = 'paneSop'; try { first = localStorage.getItem(TK) || first; } catch (e) {}
+  show(location.hash.startsWith('#c-') || first === 'paneCalc' ? 'paneCalc' : 'paneSop');
+
+  // ---------- 資料 ----------
+  const CAMS = [
+    {name: '130 萬', px: 1280, py: 1024, ps: 4.8},
+    {name: '230 萬', px: 1920, py: 1200, ps: 5.86},
+    {name: '500 萬', px: 2448, py: 2048, ps: 3.45},
+    {name: '1200 萬', px: 4096, py: 3000, ps: 3.45},
+    {name: '2000 萬', px: 5472, py: 3648, ps: 2.4},
+  ];
+  const LENS = [4, 6, 8, 12, 16, 25, 35, 50, 75, 100];
+  const f = (v, d) => { const s = Number(v).toFixed(d); return d > 0 ? s.replace(/\.?0+$/, '') || '0' : s; };
+  const S = (name, en, formula, sub, res, unit) => ({name, en, formula, sub, res, unit});
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+
+  // 句子寫法：{k} = 可以改的數字；{cam} = 選相機；{ans} = 答案；{t:k} = 跟著某個數字變的文字
+  const G = [
+    { title: '需求和視野', items: [
+      { id: 'fov', name: '視野寬', en: 'FOV', sop: '步驟 2', def: {w: 170, m: 10},
+        sen: '產品最寬 {w} mm，左右要預留 {m} %（工件會偏一點）。視野寬要 {ans}',
+        fm: '視野寬 = 產品寬 × (1 + 餘量 ÷ 100)',
+        run: v => { const x = v.w * (1 + v.m / 100); return { ans: f(x, 1) + ' mm',
+          steps: [S('視野寬', 'FOV', '產品寬 × (1 + 餘量 ÷ 100)', `${v.w} mm × (1 + ${v.m} ÷ 100)`, f(x, 1), 'mm')],
+          mean: `產品 ${v.w} mm 加上 ${v.m}% 餘量，相機要拍到 ${f(x, 1)} mm 寬，工件偏一點也不會跑出畫面。` }; } },
+      { id: 'needpx', name: '需要像素', en: 'Required Pixels', sop: '步驟 3', def: {fov: 120, d: 0.2, k: 4},
+        sen: '視野寬 {fov} mm，要抓 {d} mm 的瑕疵，瑕疵要佔 {k} 格。相機橫向至少要 {ans}',
+        fm: '每格最多幾 mm = 瑕疵 ÷ 佔幾格　→　需要像素 = 視野寬 ÷ 每格最多幾 mm（無條件進位）',
+        run: v => { const r = v.d / v.k, n = Math.ceil(v.fov / r - 1e-9); return { ans: n + ' px',
+          steps: [S('每格最多幾 mm', 'Max Resolution', '瑕疵 ÷ 佔幾格', `${v.d} mm ÷ ${v.k} px`, f(r, 4), 'mm/px'),
+                  S('需要像素', 'Required Pixels', '視野寬 ÷ 每格最多幾 mm', `${v.fov} mm ÷ ${f(r, 4)} mm/px`, String(n), 'px')],
+          mean: `每格要小於 ${f(r, 4)} mm，${v.fov} mm 就要切成至少 ${n} 格。` + (n > 5472 ? '比表上最大的 5472 px 還多：要縮小視野（分段拍、多台相機），或和客戶確認瑕疵大小。' : '') }; } },
+      { id: 'camera', name: '挑相機', en: 'Camera', sop: '步驟 1～3', def: {w: 100, m: 20, d: 0.2, k: 4},
+        sen: '客戶的產品最寬 {w} mm，預留 {m} %，要抓 {d} mm 的瑕疵，瑕疵要佔 {k} 格。夠用而且最便宜的相機是 {ans}',
+        fm: '視野寬 → 每格最多幾 mm → 需要像素 → 選第一台橫向像素 ≥ 需要像素的相機',
+        run: v => { const fv = v.w * (1 + v.m / 100), r = v.d / v.k, n = Math.ceil(fv / r - 1e-9), c = CAMS.find(x => x.px >= n);
+          return { ans: c ? `${c.name}（${c.px} px）` : '表上沒有夠用的', bad: !c,
+          steps: [S('視野寬', 'FOV', '產品寬 × (1 + 餘量 ÷ 100)', `${v.w} mm × (1 + ${v.m} ÷ 100)`, f(fv, 1), 'mm'),
+                  S('每格最多幾 mm', 'Max Resolution', '瑕疵 ÷ 佔幾格', `${v.d} mm ÷ ${v.k} px`, f(r, 4), 'mm/px'),
+                  S('需要像素', 'Required Pixels', '視野寬 ÷ 每格最多幾 mm', `${f(fv, 1)} mm ÷ ${f(r, 4)} mm/px`, String(n), 'px')],
+          mean: c ? `至少要 ${n} px，表上第一台 ≥ ${n} 的是 ${c.name}（${c.px} px）。比它小的不夠，比它大的夠但比較貴。`
+                  : `需要 ${n} px，比 5472 px 還多：縮小視野或分段拍。` }; } },
+    ]},
+    { title: '相機：解析度、瑕疵、視野、晶片', items: [
+      { id: 'res', name: '解析度', en: 'Resolution', sop: '步驟 3', def: {px: 2448, fov: 120},
+        sen: '相機橫向有 {px} px，視野寬 {fov} mm。每 1 個像素代表 {ans}',
+        fm: '解析度 = 視野寬 ÷ 橫向像素',
+        run: v => { const r = v.fov / v.px; return { ans: f(r, 4) + ' mm',
+          steps: [S('解析度', 'Resolution', '視野寬 ÷ 橫向像素', `${v.fov} mm ÷ ${v.px} px`, f(r, 4), 'mm/px')],
+          mean: `視野 ${v.fov} mm 被切成 ${v.px} 格，每一格是 ${f(r, 4)} mm。` }; } },
+      { id: 'defect', name: '最小瑕疵', en: 'Min Defect', sop: '步驟 1、3', def: {fov: 120, px: 2448, k: 4},
+        sen: '視野寬 {fov} mm、相機橫向 {px} px。瑕疵至少要佔 {k} 格才穩定。這台最小抓得到 {ans} 的瑕疵',
+        fm: '解析度 = 視野寬 ÷ 橫向像素　→　最小瑕疵 = 解析度 × 瑕疵佔幾格',
+        run: v => { const r = v.fov / v.px, d = r * v.k; return { ans: f(d, 3) + ' mm',
+          steps: [S('解析度', 'Resolution', '視野寬 ÷ 橫向像素', `${v.fov} mm ÷ ${v.px} px`, f(r, 4), 'mm/px'),
+                  S('最小瑕疵', 'Min Defect', '解析度 × 瑕疵佔幾格', `${f(r, 4)} mm/px × ${v.k} px`, f(d, 3), 'mm')],
+          mean: `比 ${f(d, 3)} mm 小的瑕疵佔不到 ${v.k} 格，容易被雜訊蓋掉、抓不穩。` }; } },
+      { id: 'fovy', name: '直向視野', en: 'Vertical FOV', sop: '步驟 3', cam: true, def: {px: 2448, py: 2048, fov: 120},
+        sen: '用 {cam} 相機（{px} × {py} px），橫向視野 {fov} mm。直向能拍 {ans}',
+        fm: '解析度 = 橫向視野 ÷ 橫向像素　→　直向視野 = 解析度 × 直向像素',
+        run: v => { const r = v.fov / v.px, y = r * v.py; return { ans: f(y, 1) + ' mm',
+          steps: [S('解析度', 'Resolution', '橫向視野 ÷ 橫向像素', `${v.fov} mm ÷ ${v.px} px`, f(r, 4), 'mm/px'),
+                  S('直向視野', 'Vertical FOV', '解析度 × 直向像素', `${f(r, 4)} mm/px × ${v.py} px`, f(y, 1), 'mm')],
+          mean: `每格一樣大，直向有 ${v.py} 格，能拍 ${f(y, 1)} mm。產品直向比這長就拍不完整。` }; } },
+      { id: 'sensor', name: '晶片寬', en: 'Sensor Width', sop: '步驟 4', cam: true, def: {px: 2448, ps: 3.45},
+        sen: '{cam} 相機橫向 {px} px，每個像素 {ps} µm。感光晶片橫向寬 {ans}',
+        fm: '晶片寬 = 橫向像素 × 像素尺寸 ÷ 1000',
+        run: v => { const s = v.px * v.ps / 1000; return { ans: f(s, 2) + ' mm',
+          steps: [S('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${v.px} px × ${v.ps} µm ÷ 1000`, f(s, 2), 'mm')],
+          mean: '÷ 1000 是把 µm（微米）換成 mm。晶片在相機裡面，很小；視野是產品那邊拍到的範圍，兩個不一樣。' }; } },
+    ]},
+    { title: '鏡頭：焦距、挑鏡頭、工作距離', items: [
+      { id: 'focal', name: '焦距', en: 'Focal Length', sop: '步驟 4', cam: true, def: {px: 2448, ps: 3.45, wd: 300, fov: 120},
+        sen: '{cam} 相機（{px} px、{ps} µm），鏡頭到產品 {wd} mm，要拍 {fov} mm 寬。需要焦距 {ans}',
+        fm: '晶片寬 = 橫向像素 × 像素尺寸 ÷ 1000　→　焦距 = 晶片寬 × 工作距離 ÷ 視野寬',
+        run: v => { const s = v.px * v.ps / 1000, fl = s * v.wd / v.fov; return { ans: f(fl, 1) + ' mm',
+          steps: [S('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${v.px} px × ${v.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+                  S('焦距', 'Focal Length', '晶片寬 × 工作距離 ÷ 視野寬', `${f(s, 2)} mm × ${v.wd} mm ÷ ${v.fov} mm`, f(fl, 1), 'mm')],
+          mean: '相似三角形：晶片寬 : 焦距 = 視野寬 : 工作距離。算出來的焦距市售不一定有，用下一項「挑鏡頭」選。' }; } },
+      { id: 'lens', name: '挑鏡頭', en: 'Lens', sop: '步驟 4', cam: true, def: {px: 2448, ps: 3.45, wd: 300, fov: 120},
+        sen: '{cam} 相機（{px} px、{ps} µm），預計鏡頭到產品 {wd} mm，要拍 {fov} mm 寬。照 SOP 的規則，該選 {ans}',
+        fm: '先算焦距 → 和市售差不到 5% 直接用；否則選大一號，新的工作距離 = 市售焦距 × 視野寬 ÷ 晶片寬',
+        run: v => { const s = v.px * v.ps / 1000, fl = s * v.wd / v.fov;
+          const exact = LENS.find(x => Math.abs(x - fl) / fl < 0.05), above = LENS.find(x => x > fl), below = LENS.filter(x => x <= fl).pop();
+          const L = exact || above, nwd = L ? L * v.fov / s : NaN;
+          const steps = [S('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${v.px} px × ${v.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+                         S('焦距', 'Focal Length', '晶片寬 × 工作距離 ÷ 視野寬', `${f(s, 2)} mm × ${v.wd} mm ÷ ${v.fov} mm`, f(fl, 1), 'mm')];
+          if (L && !exact) steps.push(S('新的工作距離', 'New WD', '市售焦距 × 視野寬 ÷ 晶片寬', `${L} mm × ${v.fov} mm ÷ ${f(s, 2)} mm`, f(nwd, 0), 'mm'));
+          return { ans: !L ? '清單裡沒有（太長）' : exact ? `${L} mm 鏡頭` : `${L} mm 鏡頭，距離改約 ${f(nwd, 0)} mm`, bad: !L, steps,
+            mean: exact ? `${f(fl, 1)} mm 和市售 ${exact} mm 差不到 5%，直接用，工作距離維持 ${v.wd} mm。`
+                : L ? `市售沒有 ${f(fl, 1)} mm，選大一號 ${L} mm，工作距離拉到約 ${f(nwd, 0)} mm。` + (below ? `空間不夠的話選 ${below} mm，距離縮到約 ${f(below * v.fov / s, 0)} mm（拍得比較寬，每格變粗）。` : '')
+                : '焦距太長，市售清單沒有：縮短工作距離或換相機。' }; } },
+      { id: 'wd', name: '工作距離', en: 'Working Distance', sop: '步驟 4', cam: true, def: {px: 1920, ps: 5.86, L: 25, fov: 285},
+        sen: '{cam} 相機（{px} px、{ps} µm）配 {L} mm 鏡頭，要拍 {fov} mm 寬。鏡頭前端到產品要 {ans}',
+        fm: '晶片寬 = 橫向像素 × 像素尺寸 ÷ 1000　→　工作距離 = 焦距 × 視野寬 ÷ 晶片寬',
+        run: v => { const s = v.px * v.ps / 1000, w = v.L * v.fov / s; return { ans: '約 ' + f(w, 0) + ' mm',
+          steps: [S('晶片寬', 'Sensor Width', '橫向像素 × 像素尺寸 ÷ 1000', `${v.px} px × ${v.ps} µm ÷ 1000`, f(s, 2), 'mm'),
+                  S('工作距離', 'Working Distance', '焦距 × 視野寬 ÷ 晶片寬', `${v.L} mm × ${v.fov} mm ÷ ${f(s, 2)} mm`, f(w, 0), 'mm')],
+          mean: `焦距固定時，離越遠拍得越寬。先放在約 ${f(w, 0)} mm，再轉對焦環對清楚；也要確認比鏡頭的最近對焦距離（MOD）遠。` }; } },
+    ]},
+    { title: '校正和驗證', items: [
+      { id: 'scale', name: '校正比例', en: 'Scale', sop: '步驟 5', def: {p: 2.5, n: 10, ppx: 510},
+        sen: '校正板點距 {p} mm。量第 1 個點到同一排第 {t:n1} 個點（中間隔 {n} 格），距離是 {ppx} px。實測比例 {ans}',
+        fm: '實際長度 = 點距 × 中間隔幾格　→　實測比例 = 實際長度 ÷ 量到的像素',
+        txt: {n1: v => Number.isFinite(v.n) ? String(v.n + 1) : '?'},
+        run: v => { const mm = v.p * v.n, sc = mm / v.ppx; return { ans: f(sc, 5) + ' mm/px',
+          steps: [S('實際長度', 'Actual Length', '點距 × 中間隔幾格', `${v.p} mm × ${v.n}`, f(mm, 2), 'mm'),
+                  S('實測比例', 'Scale', '實際長度 ÷ 量到的像素', `${f(mm, 2)} mm ÷ ${v.ppx} px`, f(sc, 5), 'mm/px')],
+          mean: `以後程式裡：mm = 像素 × ${f(sc, 5)}。點距是校正板出廠就定好的，不用自己量。` }; } },
+      { id: 'verify', name: '驗證合格', en: 'Verification', sop: '步驟 6', def: {sc: 0.04902, L: 20, gpx: 408.3, tol: 0.2},
+        sen: '實測比例 {sc} mm/px。拿一塊 {L} mm 的量規塊給相機量，量到 {gpx} px。產品公差 ±{tol} mm。照 1/10 法則，這組量測 {ans}',
+        fm: '量到的長度 = 像素 × 比例　→　誤差 = |量到 − 實際|　→　誤差 ≤ 公差 ÷ 10 才合格',
+        run: v => { const meas = v.gpx * v.sc, err = Math.abs(meas - v.L), lim = v.tol / 10, ok = err <= lim;
+          return { ans: (ok ? '合格' : '不合格') + `（誤差 ${f(err, 3)} mm）`, bad: !ok,
+          steps: [S('量到的長度', 'Measured Length', '量到的像素 × 實測比例', `${v.gpx} px × ${v.sc} mm/px`, f(meas, 3), 'mm'),
+                  S('誤差', 'Error', '|量到的長度 − 實際長度|', `|${f(meas, 3)} mm − ${v.L} mm|`, f(err, 3), 'mm'),
+                  S('合格上限', '1/10 Rule', '公差 ÷ 10', `${v.tol} mm ÷ 10`, f(lim, 3), 'mm')],
+          mean: ok ? `誤差 ${f(err, 3)} mm ≤ ${f(lim, 3)} mm，合格，比例可以上線。`
+                   : `誤差 ${f(err, 3)} mm > ${f(lim, 3)} mm，不合格。先檢查對焦、亮度、校正板和產品是不是同高度，再重做校正。` }; } },
+    ]},
+  ];
+  const ITEMS = G.flatMap(g => g.items);
+
+  // ---------- 記住改過的數字 ----------
+  const VK = 'vision-tool-values-v2';
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(VK) || '{}') || {}; } catch (e) {}
+  const persist = () => { try { localStorage.setItem(VK, JSON.stringify(saved)); } catch (e) {} };
+
+  // ---------- 畫出來 ----------
+  let no = 0;
+  $('jump').innerHTML = ITEMS.map(it => `<a href="#c-${it.id}">${it.name}</a>`).join('');
+  $('list').innerHTML = G.map(g => `<section class="grp"><h2>${g.title}</h2>` + g.items.map(it => {
+    no++;
+    const sen = esc(it.sen)
+      .replace('{cam}', `<select id="${it.id}-cam" aria-label="選相機"><option value="">自己填的</option>${CAMS.map((c, i) => `<option value="${i}">${c.name}</option>`).join('')}</select>`)
+      .replace('{ans}', `→ <span class="ans" id="${it.id}-ans"></span>`)
+      .replace(/\{t:(\w+)\}/g, (m, k) => `<span id="${it.id}-t-${k}"></span>`)
+      .replace(/\{(\w+)\}/g, (m, k) => `<input id="${it.id}-${k}" inputmode="decimal" autocomplete="off" aria-label="${k}">`);
+    return `<article class="it" id="c-${it.id}">
+      <div class="hd"><span class="no">${no}</span><span class="nm">${it.name} <small>（${it.en}）</small></span><span class="sop">對照 SOP ${it.sop}</span></div>
+      <p class="sen">${sen}</p>
+      <div class="fm" id="${it.id}-fm"></div>
+      <details class="how"><summary>看計算過程</summary><div id="${it.id}-how"></div></details>
+    </article>`;
+  }).join('') + '</section>').join('');
+
+  const keys = it => Object.keys(it.def);
+  function calc(it) {
+    const v = {}; let bad = '';
+    keys(it).forEach(k => { const x = parseFloat(($(`${it.id}-${k}`).value || '').replace(/,/g, '')); v[k] = x; if (!bad && !(x > 0)) bad = k; });
+    if (it.txt) Object.keys(it.txt).forEach(k => $(`${it.id}-t-${k}`).textContent = it.txt[k](v));
+    const A = $(`${it.id}-ans`), H = $(`${it.id}-how`);
+    if (bad) { A.className = 'ans err'; A.textContent = '數字要大於 0'; H.innerHTML = ''; return; }
+    const o = it.run(v);
+    $(`${it.id}-fm`).innerHTML = '用這些公式：' + o.steps.map(s => `<br>・${esc(s.name)}（${esc(s.en)}）= ${esc(s.formula)}`).join('')
+      + (it.id === 'lens' ? '<br>・規則：焦距和市售差不到 5% 直接用；差太多選大一號，再算新的工作距離' : '');
+    A.className = 'ans' + (o.bad ? ' bad' : ''); A.textContent = o.ans;
+    H.innerHTML = '<div class="ftw">' + o.steps.map((s, i) => `<div class="sn">第 ${i + 1} 步：${esc(s.name)} <small>（${esc(s.en)}）</small></div>
+      <table class="ft"><tr><td class="l">${esc(s.name)}</td><td>=</td><td>${esc(s.formula)}</td></tr>
+      <tr><td></td><td>=</td><td class="v">${esc(s.sub)}</td></tr>
+      <tr><td></td><td>=</td><td class="r">${esc(s.res)} ${esc(s.unit)}</td></tr></table>`).join('') + '</div>'
+      + `<div class="mean"><b>意思：</b>${esc(o.mean)}</div>`;
+  }
+  function syncCam(it) {   // 數字剛好等於某台相機，下拉就顯示那台
+    if (!it.cam) return;
+    const ks = keys(it).filter(k => ['px', 'py', 'ps'].includes(k));
+    const i = CAMS.findIndex(c => ks.every(k => parseFloat($(`${it.id}-${k}`).value) === c[k]));
+    $(`${it.id}-cam`).value = i >= 0 ? String(i) : '';
+  }
+  function load(it, useDef) {
+    const sv = useDef ? {} : (saved[it.id] || {});
+    keys(it).forEach(k => $(`${it.id}-${k}`).value = sv[k] != null ? sv[k] : it.def[k]);
+    syncCam(it); calc(it);
+  }
+  ITEMS.forEach(it => {
+    keys(it).forEach(k => $(`${it.id}-${k}`).addEventListener('input', e => {
+      (saved[it.id] = saved[it.id] || {})[k] = e.target.value; persist(); syncCam(it); calc(it);
+    }));
+    if (it.cam) $(`${it.id}-cam`).addEventListener('change', e => {
+      const c = CAMS[+e.target.value]; if (!c) return;
+      keys(it).filter(k => ['px', 'py', 'ps'].includes(k)).forEach(k => { $(`${it.id}-${k}`).value = c[k]; (saved[it.id] = saved[it.id] || {})[k] = String(c[k]); });
+      persist(); calc(it);
+    });
+    load(it);
+  });
+  $('resetAll').onclick = () => { if (!confirm('把所有數字恢復成預設值？')) return; saved = {}; persist(); ITEMS.forEach(it => load(it, true)); };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLC 交握對點表</title>
+<style>
+  /* 列印用：白底黑字，A4 橫式；螢幕上可直接打字，也可印出來手寫 */
+  :root { --ink: #111; --muted: #555; --line: #999; --soft: #f1f3f2; --accent: #0f6b5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; font-size: 14px; line-height: 1.5; }
+  .page { max-width: 1060px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 16px; margin: 22px 0 8px; padding: 4px 10px; background: var(--soft); border-left: 4px solid var(--accent); }
+  .sub { color: var(--muted); margin: 4px 0 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+  .bar button { font: inherit; padding: 6px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .bar button.main { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .bar span { color: var(--muted); align-self: center; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: middle; text-align: left; }
+  th { background: var(--soft); font-size: 13px; }
+  td.pre { white-space: nowrap; }
+  input[type=text] { width: 100%; border: none; border-bottom: 1px dotted #bbb; font: inherit; padding: 3px 2px; background: transparent; min-width: 0; }
+  input[type=text]:focus { outline: 2px solid #9cd3c8; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+  .kv { display: flex; align-items: center; gap: 8px; padding: 5px 0; }
+  .kv label { flex: none; width: 150px; color: var(--muted); }
+  .ck { width: 18px; height: 18px; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .note { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
+  .sign { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 10px; }
+  .sign div { border-bottom: 1px solid var(--ink); height: 44px; display: flex; align-items: flex-end; color: var(--muted); padding-bottom: 2px; }
+  svg text { font-family: inherit; font-size: 13px; fill: var(--ink); }
+  .tbl { overflow-x: auto; }
+  @media (max-width: 700px) { .grid2, .sign { grid-template-columns: minmax(0, 1fr); } .kv label { width: 120px; } }
+  @page { size: A4 landscape; margin: 10mm; }
+  @media print {
+    .bar, .noprint { display: none !important; }
+    .page { max-width: none; padding: 0; }
+    h2 { break-after: avoid; }
+    .blk { break-inside: avoid; }
+    input[type=text] { border-bottom: 1px solid #999; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>PLC 交握對點表</h1>
+  <p class="sub">電腦（視覺檢測）↔ PLC。左邊電腦端先填好，「PLC 填」的欄位請 PLC 工程師填。對好一點就打勾。</p>
+  <div class="bar">
+    <button type="button" class="main" onclick="window.print()">列印</button>
+    <button type="button" id="clear">清空我填的內容</button>
+    <span>在螢幕上打的字會自動記在這台電腦的瀏覽器裡；也可以印空白表帶去手寫。</span>
+  </div>
+
+  <div class="blk">
+    <h2>基本資料</h2>
+    <div class="grid2">
+      <div class="kv"><label>專案 / 機台</label><input type="text" data-k="proj"></div>
+      <div class="kv"><label>版本 / 日期</label><input type="text" data-k="ver" placeholder="例：v1　2026-__-__"></div>
+      <div class="kv"><label>電腦端負責人</label><input type="text" data-k="pc"></div>
+      <div class="kv"><label>PLC 端負責人</label><input type="text" data-k="plcman"></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h2>① 連線設定</h2>
+    <div class="grid2">
+      <div class="kv"><label>PLC 廠牌 / 型號</label><input type="text" data-k="brand"></div>
+      <div class="kv"><label>通訊方式</label><input type="text" data-k="proto" placeholder="Modbus TCP"></div>
+      <div class="kv"><label>PLC IP</label><input type="text" data-k="ip" placeholder="例：192.168.1.10"></div>
+      <div class="kv"><label>Port</label><input type="text" data-k="port" placeholder="通常 502"></div>
+      <div class="kv"><label>站號（Unit ID）</label><input type="text" data-k="unit" placeholder="例：1"></div>
+      <div class="kv"><label>電腦 IP</label><input type="text" data-k="pcip"></div>
+    </div>
+  </div>
+
+  <div class="blk">
+    <h2>② 點位表</h2>
+    <div class="tbl"><table>
+      <thead><tr>
+        <th>#</th><th>訊號名稱</th><th>方向</th><th>型態</th><th>Modbus 位址</th><th>程式裡<br>（從 0 數）</th>
+        <th style="min-width:110px">PLC 內部位址<br>（PLC 填）</th><th>什麼時候變 1</th><th>什麼時候變 0</th><th>他寫你看 /<br>你寫他看</th>
+      </tr></thead>
+      <tbody id="pts"></tbody>
+    </table></div>
+    <p class="note">電腦要寫的 Busy、Done、OK、NG 請排成<b>連號</b>：程式用一次寫連續好幾格的方式（WriteMultipleCoils），跳號會寫錯位置。</p>
+  </div>
+
+  <div class="blk">
+    <h2>③ 交握時序（照這個順序一問一答）</h2>
+    <svg viewBox="0 0 980 230" style="width:100%;height:auto;display:block" role="img" aria-label="交握時序圖：Trigger、Busy、OK/NG、Done 四條訊號的先後順序">
+      <g stroke="#111" stroke-width="2" fill="none">
+        <path d="M150 50 H230 V24 H640 V50 H960"/>
+        <path d="M150 100 H260 V74 H470 V100 H960"/>
+        <path d="M150 150 H450 L458 124 H700 L708 150 H960"/>
+        <path d="M150 200 H470 V174 H740 V200 H960"/>
+      </g>
+      <text x="10" y="44" font-weight="700">Trigger</text><text x="10" y="60" fill="#555">PLC 寫</text>
+      <text x="10" y="94" font-weight="700">Busy</text><text x="10" y="110" fill="#555">電腦寫</text>
+      <text x="10" y="144" font-weight="700">OK / NG</text><text x="10" y="160" fill="#555">電腦寫</text>
+      <text x="10" y="194" font-weight="700">Done</text><text x="10" y="210" fill="#555">電腦寫</text>
+      <text x="580" y="143" text-anchor="middle" font-weight="700">結果有效</text>
+      <g fill="#0f6b5c" font-weight="700" text-anchor="middle">
+        <text x="230" y="16">①</text><text x="260" y="68">②</text><text x="454" y="118">③</text><text x="470" y="168">④</text><text x="640" y="16">⑤</text><text x="740" y="168">⑥</text>
+      </g>
+      <path d="M230 20 V215 M454 20 V215 M640 20 V215 M740 20 V215" stroke="#aaa" stroke-dasharray="3 4"/>
+    </svg>
+    <div class="tbl"><table>
+      <tbody>
+        <tr><td>①</td><td>PLC：工件到位，Trigger 變 1</td><td>④</td><td>電腦：結果寫好才把 Done 變 1、Busy 變 0（同時）</td></tr>
+        <tr><td>②</td><td>電腦：看到 Trigger 從 0 變 1，Busy 變 1，開始拍照</td><td>⑤</td><td>PLC：看到 Done，讀結果，Trigger 收回 0</td></tr>
+        <tr><td>③</td><td>電腦：寫 OK 或 NG（兩個同時寫，只有一個是 1）</td><td>⑥</td><td>電腦：看到 Trigger 回 0，把 Done 清成 0</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+
+  <div class="blk">
+    <h2>④ 規則確認（開會時照順序問）</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>#</th><th>問題</th><th style="width:42%">答案</th></tr></thead>
+      <tbody id="qs"></tbody>
+    </table></div>
+  </div>
+
+  <div class="blk">
+    <h2>⑤ 測試紀錄</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>✓</th><th>項目</th><th>日期 / 備註</th></tr></thead>
+      <tbody id="ts"></tbody>
+    </table></div>
+  </div>
+
+  <div class="blk">
+    <h2>⑥ 確認簽名</h2>
+    <div class="sign"><div>電腦端：</div><div>PLC 端：</div><div>日期：</div></div>
+    <p class="note">之後只要改位址，就改這張表、改版本，兩邊各留一份，不要只用口頭講。</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  const PTS = [
+    ['Trigger 拍照要求', 'PLC → 電腦', '線圈（開關）', '00001', '0', '工件停好', '看到 Done 之後', '他寫你看'],
+    ['Busy 檢測中', '電腦 → PLC', '線圈（開關）', '00002', '1', '開始拍照', '檢測完成（和 Done 同時）', '你寫他看'],
+    ['Done 完成', '電腦 → PLC', '線圈（開關）', '00003', '2', '結果寫好之後', '看到 Trigger 回 0', '你寫他看'],
+    ['OK 良品', '電腦 → PLC', '線圈（開關）', '00004', '3', '判定良品', '下一個工件 / 開機清除', '你寫他看'],
+    ['NG 不良', '電腦 → PLC', '線圈（開關）', '00005', '4', '判定不良', '下一個工件 / 開機清除', '你寫他看'],
+  ];
+  const QS = [
+    '他說的 00001，在測試工具裡是第 0 格還是第 1 格？',
+    '電腦要寫的 4 個點（Busy、Done、OK、NG）能排成連號嗎？',
+    'Trigger 送出後，多久沒等到 Done 算逾時？逾時 PLC 怎麼處理？',
+    'NG 時 PLC 要做什麼（例如剔除）？',
+    'OK、NG 都是 0 時，PLC 當成什麼情況？',
+    '網路斷了或電腦當機，PLC 怎麼發現？要不要加心跳計數器？',
+    '開機時誰先把訊號清成 0？（電腦程式開機會先清 00002～00005）',
+    '其他：',
+  ];
+  const TS = [
+    '測試工具連上 PLC（IP、Port、站號正確）',
+    'Trigger：他在 PLC 設 1，我在工具看到 00001 = 1',
+    'Busy、Done、OK、NG：我在工具寫 1，他在監看畫面看到亮',
+    '不接相機，用工具照時序手動跑一次完整交握',
+    '換成 C# 程式，連續跑 10 次以上都正常',
+    '逾時、斷線的處理實際測過',
+  ];
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const inp = k => `<input type="text" data-k="${k}">`;
+  const ck = k => `<input type="checkbox" class="ck" data-k="${k}">`;
+  let h = '';
+  PTS.forEach((p, i) => {
+    h += `<tr><td>${i + 1}</td><td class="pre">${esc(p[0])}</td><td class="pre">${esc(p[1])}</td><td class="pre">${esc(p[2])}</td>
+      <td class="mono">${p[3]}</td><td class="mono">${p[4]}</td><td>${inp('p' + i)}</td><td>${esc(p[5])}</td><td>${esc(p[6])}</td>
+      <td class="pre">${ck('pc' + i)} ${esc(p[7])}</td></tr>`;
+  });
+  for (let i = 0; i < 3; i++) {   // 空白列：心跳或其他要加的點
+    h += `<tr><td>${PTS.length + i + 1}</td>${['n', 'd', 't', 'm', 'c', 'pl', 'on', 'off'].map(c => `<td>${inp('x' + i + c)}</td>`).join('')}<td>${ck('xc' + i)}</td></tr>`;
+  }
+  document.getElementById('pts').innerHTML = h;
+  document.getElementById('qs').innerHTML = QS.map((q, i) => `<tr><td>${i + 1}</td><td>${esc(q)}</td><td>${inp('q' + i)}</td></tr>`).join('');
+  document.getElementById('ts').innerHTML = TS.map((t, i) => `<tr><td>${ck('t' + i)}</td><td>${esc(t)}</td><td>${inp('tn' + i)}</td></tr>`).join('');
+
+  // 記在這台電腦的瀏覽器裡（打不開也不影響使用）
+  const KEY = 'plc-points-sheet-v1';
+  let data = {};
+  try { data = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  const all = () => document.querySelectorAll('input[data-k]');
+  all().forEach(el => {
+    const k = el.dataset.k;
+    if (k in data) { if (el.type === 'checkbox') el.checked = !!data[k]; else el.value = data[k]; }
+    el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+      data[k] = el.type === 'checkbox' ? el.checked : el.value;
+      try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+    });
+  });
+  document.getElementById('clear').onclick = () => {
+    if (!confirm('確定要清空這張表上你填的所有內容？')) return;
+    data = {}; try { localStorage.removeItem(KEY); } catch (e) {}
+    all().forEach(el => { if (el.type === 'checkbox') el.checked = false; else el.value = ''; });
+  };
+})();
+</script>
+</body>
+</html>
